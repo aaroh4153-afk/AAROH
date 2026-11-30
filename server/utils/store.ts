@@ -785,8 +785,31 @@ export async function createOrder(
       0,
     )
     const shipping = Math.max(0, Math.round(Number(body.shipping) || 0))
-    const discount = Math.max(0, Math.round(Number(body.discount) || 0))
-    const total = subtotal + shipping - discount
+
+    // Zpass is priced here, from the live membership and the real piece count,
+    // so the pass can never be left out of an order or faked by the browser.
+    let zpassPercent = 0
+    if (firebaseUid) {
+      const zpass = await client.query<{ active: boolean }>(
+        `SELECT true AS active FROM zpass_memberships
+         WHERE firebase_uid = $1 AND status = 'active' AND expires_at > now()
+         LIMIT 1`,
+        [firebaseUid],
+      )
+      if (zpass.rows[0]) {
+        const pieces = canonicalItems.reduce((count, item) => count + item.quantity, 0)
+        zpassPercent = pieces * 200
+      }
+    }
+
+    const requestedDiscount = Math.max(0, Math.round(Number(body.discount) || 0))
+    const discount = zpassPercent
+      ? Math.min(subtotal, Math.round((subtotal * zpassPercent) / 100))
+      : Math.min(subtotal, requestedDiscount)
+    const total = Math.max(0, subtotal + shipping - discount)
+    const orderNotes = [body.notes, zpassPercent ? `Zpass · ${zpassPercent}% off` : '']
+      .filter(Boolean)
+      .join(' · ') || null
 
     await client.query(
       `INSERT INTO orders (
@@ -807,7 +830,7 @@ export async function createOrder(
         body.deliveryStatus ?? 'Processing',
         body.placedAt ?? new Date().toISOString(),
         body.channel ?? 'Online store',
-        body.notes ?? null,
+        orderNotes,
         firebaseUid,
         idempotencyKey,
       ],

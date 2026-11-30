@@ -3,6 +3,7 @@ import { useAccount } from '~/composables/useAccount'
 import { useCart } from '~/composables/useCart'
 import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 import { useStore } from '~/composables/useStore'
+import { useZpass } from '~/composables/useZpass'
 import type { AccountProfile, UserAddress } from '~/data/account'
 import type { Order, PaymentMethod } from '~/data/orders'
 import { isVerifiedAccount } from '~/utils/firebaseAuth'
@@ -15,6 +16,7 @@ const router = useRouter()
 const { user } = useFirebaseAuth()
 const { items, subtotal, clear, hydrate, hydrated } = useCart()
 const { placeOrder } = useStore()
+const { isPremium, load: loadZpass } = useZpass()
 const {
   addresses: savedAddresses,
   profile: accountProfile,
@@ -68,8 +70,16 @@ const errorMessage = ref('')
 const placedOrder = ref<Order | null>(null)
 
 const shipping = 0
-const total = computed(() => subtotal.value + shipping)
 const itemCount = computed(() => items.value.reduce((count, item) => count + item.quantity, 0))
+
+/** Zpass stacks 200% off per piece, and never takes the payable below zero. */
+const zpassPercent = computed(() => (isPremium.value ? itemCount.value * 200 : 0))
+const zpassDiscount = computed(() =>
+  zpassPercent.value
+    ? Math.min(subtotal.value, Math.round((subtotal.value * zpassPercent.value) / 100))
+    : 0,
+)
+const total = computed(() => Math.max(0, subtotal.value + shipping - zpassDiscount.value))
 
 const cartLines = computed(() =>
   items.value.map((item) => ({
@@ -142,6 +152,7 @@ onMounted(() => {
   idempotencyKey.value = newIdempotencyKey()
   void hydrate()
   void loadAccountDetails()
+  if (signedIn.value) void loadZpass()
 })
 
 function goBack() {
@@ -185,7 +196,11 @@ async function placeOrderNow() {
   try {
     const now = new Date()
     const orderNumber = `${now.getTime().toString().slice(-8)}${Math.floor(Math.random() * 90 + 10)}`
-    const notes = [draft.deliveryInstructions.trim(), draft.specialRequests.trim()]
+    const notes = [
+      draft.deliveryInstructions.trim(),
+      draft.specialRequests.trim(),
+      isPremium.value ? `Zpass · ${zpassPercent.value}% off` : '',
+    ]
       .filter(Boolean)
       .join(' · ')
 
@@ -215,7 +230,7 @@ async function placeOrderNow() {
       })),
       subtotal: subtotal.value,
       shipping,
-      discount: 0,
+      discount: zpassDiscount.value,
       total: total.value,
       paymentMethod: paymentMethod.value,
       paymentStatus: 'Pending',
@@ -532,11 +547,23 @@ async function placeOrderNow() {
             <dt>Delivery</dt>
             <dd>{{ shipping === 0 ? 'Complimentary' : formatPrice(shipping) }}</dd>
           </div>
+          <div v-if="isPremium" class="checkout-summary__zpass">
+            <dt>
+              Zpass · {{ zpassPercent }}% off
+              <span>{{ itemCount }} {{ itemCount === 1 ? 'piece' : 'pieces' }}</span>
+            </dt>
+            <dd>−{{ formatPrice(zpassDiscount) }}</dd>
+          </div>
           <div class="checkout-summary__grand">
             <dt>Total</dt>
             <dd>{{ formatPrice(total) }}</dd>
           </div>
         </dl>
+
+        <p v-if="isPremium" class="checkout-summary__zpass-note">
+          <PremiumMark :size="9" />
+          Zpass premium applied to this order.
+        </p>
 
         <p class="checkout-summary__note">
           Every piece is packed by hand in small studio batches.
@@ -993,6 +1020,40 @@ async function placeOrderNow() {
 .checkout-summary__grand dd {
   font-size: 1.05rem;
   font-weight: 750;
+}
+
+.checkout-summary__zpass dt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  color: var(--primary);
+  font-weight: 650;
+}
+
+.checkout-summary__zpass dt span {
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: var(--sky);
+  color: var(--primary);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.checkout-summary__zpass dd {
+  color: var(--primary);
+  font-weight: 750;
+}
+
+.checkout-summary__zpass-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--primary);
+  font-size: 0.64rem;
+  font-weight: 600;
 }
 
 .checkout-summary__note {

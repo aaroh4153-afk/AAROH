@@ -334,21 +334,28 @@ function segment(customer: { spent: number; orders: number }) {
   list-style: none;
 }
 
+/* The rows live inside a nowrap table cell, so they set their own wrapping. */
 .customers__orders li {
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) 60px 80px 86px 80px;
+  grid-template-columns: minmax(118px, 0.85fr) minmax(0, 1.7fr) auto auto auto minmax(62px, auto);
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 10px 14px;
+  min-width: 0;
+  padding: 9px 12px;
   border: 1px solid var(--studio-line-soft);
-  border-radius: 9px;
+  border-radius: 12px;
   background: #fff;
   font-size: 0.68rem;
+  white-space: normal;
 }
 
 .customers__order-id {
   color: var(--studio-ink);
+  font-size: 0.66rem;
   font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .customers__order-items {
@@ -361,13 +368,20 @@ function segment(customer: { spent: number; orders: number }) {
 .customers__order-size {
   color: #a3abbd;
   font-size: 0.6rem;
+  white-space: nowrap;
 }
 
 .customers__orders strong {
   color: var(--studio-ink);
   font-weight: 700;
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.customers__expand > td {
+  padding: 14px 18px 18px;
+  white-space: normal;
 }
 
 @media (max-width: 1080px) {
@@ -376,7 +390,7 @@ function segment(customer: { spent: number; orders: number }) {
   }
 
   .customers__orders li {
-    grid-template-columns: 70px minmax(0, 1fr) 80px;
+    grid-template-columns: minmax(104px, 0.9fr) minmax(0, 1.4fr) auto auto;
   }
 
   .customers__order-size,

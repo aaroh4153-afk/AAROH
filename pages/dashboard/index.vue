@@ -339,7 +339,7 @@ const topMax = computed(() => Math.max(1, ...top.value.map((entry) => entry.reve
   gap: 18px;
   overflow: hidden;
   padding: clamp(22px, 3vw, 34px);
-  border-radius: 26px;
+  border-radius: 2px;
   background:
     radial-gradient(110% 150% at 88% 0%, rgba(146, 255, 95, 0.32), transparent 58%),
     radial-gradient(80% 120% at 6% 110%, rgba(59, 130, 246, 0.4), transparent 62%),

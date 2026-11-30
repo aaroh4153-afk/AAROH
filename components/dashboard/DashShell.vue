@@ -511,8 +511,8 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 10px;
-  border-radius: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
   color: #7c869c;
   font-size: 0.68rem;
   font-weight: 600;
@@ -529,8 +529,9 @@ watch(
   align-items: center;
   gap: 9px;
   padding: 8px 9px;
+  overflow: hidden;
   border: 1px solid var(--studio-line);
-  border-radius: 2px;
+  border-radius: 14px;
   background: #fff;
 }
 
@@ -580,15 +581,26 @@ watch(
 }
 
 .studio-user__signin {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   margin-left: auto;
-  padding: 5px 10px;
+  padding: 6px 11px;
+  border: 0;
   border-radius: 999px;
   background: var(--primary);
   color: var(--surface);
-  font-size: 0.68rem;
-  font-weight: 600;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.studio-user__signin:hover {
+  background: var(--primary-hover);
 }
 
 /* Main */
@@ -759,6 +771,7 @@ watch(
 .studio-shell--collapsed .studio-nav__external,
 .studio-shell--collapsed .studio-sidebar__link span,
 .studio-shell--collapsed .studio-user__text,
+.studio-shell--collapsed .studio-user__signin,
 .studio-shell--collapsed .studio-user__more,
 .studio-shell--collapsed .studio-demo-note {
   display: none;
@@ -770,6 +783,11 @@ watch(
 .studio-shell--collapsed .studio-user {
   justify-content: center;
   padding-inline: 0;
+}
+
+.studio-shell--collapsed .studio-user {
+  width: 100%;
+  border-radius: 14px;
 }
 
 .studio-shell--collapsed .studio-nav__dot {
@@ -824,6 +842,10 @@ watch(
   .studio-shell--collapsed .studio-user__text,
   .studio-shell--collapsed .studio-user__more {
     display: initial;
+  }
+
+  .studio-shell--collapsed .studio-user__signin {
+    display: inline-flex;
   }
 
   .studio-shell--collapsed .studio-nav__label {

@@ -10,6 +10,7 @@ import {
   type ProductStatus,
   type SizeName,
 } from '~/data/products'
+import { ZPASS_PER_PIECE } from '~/data/zpass'
 import {
   type Customer,
   type DeliveryStatus,
@@ -788,7 +789,8 @@ export async function createOrder(
 
     // Zpass is priced here, from the live membership and the real piece count,
     // so the pass can never be left out of an order or faked by the browser.
-    let zpassPercent = 0
+    // The pass takes a flat ₹200 off each piece in the bag.
+    let zpassDiscount = 0
     if (firebaseUid) {
       const zpass = await client.query<{ active: boolean }>(
         `SELECT true AS active FROM zpass_memberships
@@ -798,16 +800,14 @@ export async function createOrder(
       )
       if (zpass.rows[0]) {
         const pieces = canonicalItems.reduce((count, item) => count + item.quantity, 0)
-        zpassPercent = pieces * 200
+        zpassDiscount = Math.min(subtotal, pieces * ZPASS_PER_PIECE)
       }
     }
 
     const requestedDiscount = Math.max(0, Math.round(Number(body.discount) || 0))
-    const discount = zpassPercent
-      ? Math.min(subtotal, Math.round((subtotal * zpassPercent) / 100))
-      : Math.min(subtotal, requestedDiscount)
+    const discount = zpassDiscount || Math.min(subtotal, requestedDiscount)
     const total = Math.max(0, subtotal + shipping - discount)
-    const orderNotes = [body.notes, zpassPercent ? `Zpass · ${zpassPercent}% off` : '']
+    const orderNotes = [body.notes, zpassDiscount ? `Zpass · ₹${zpassDiscount} off` : '']
       .filter(Boolean)
       .join(' · ') || null
 

@@ -6,6 +6,7 @@ import { useStore } from '~/composables/useStore'
 import { useZpass } from '~/composables/useZpass'
 import type { AccountProfile, UserAddress } from '~/data/account'
 import type { Order, PaymentMethod } from '~/data/orders'
+import { ZPASS_PER_PIECE } from '~/data/zpass'
 import { isVerifiedAccount } from '~/utils/firebaseAuth'
 import { formatPrice } from '~/utils/format'
 
@@ -72,12 +73,9 @@ const placedOrder = ref<Order | null>(null)
 const shipping = 0
 const itemCount = computed(() => items.value.reduce((count, item) => count + item.quantity, 0))
 
-/** Zpass stacks 200% off per piece, and never takes the payable below zero. */
-const zpassPercent = computed(() => (isPremium.value ? itemCount.value * 200 : 0))
+/** Zpass takes ₹200 off per piece, and never takes the payable below zero. */
 const zpassDiscount = computed(() =>
-  zpassPercent.value
-    ? Math.min(subtotal.value, Math.round((subtotal.value * zpassPercent.value) / 100))
-    : 0,
+  isPremium.value ? Math.min(subtotal.value, itemCount.value * ZPASS_PER_PIECE) : 0,
 )
 const total = computed(() => Math.max(0, subtotal.value + shipping - zpassDiscount.value))
 
@@ -199,7 +197,7 @@ async function placeOrderNow() {
     const notes = [
       draft.deliveryInstructions.trim(),
       draft.specialRequests.trim(),
-      isPremium.value ? `Zpass · ${zpassPercent.value}% off` : '',
+      isPremium.value ? `Zpass · ₹${zpassDiscount.value} off` : '',
     ]
       .filter(Boolean)
       .join(' · ')
@@ -549,7 +547,7 @@ async function placeOrderNow() {
           </div>
           <div v-if="isPremium" class="checkout-summary__zpass">
             <dt>
-              Zpass · {{ zpassPercent }}% off
+              Zpass · ₹{{ ZPASS_PER_PIECE }} off
               <span>{{ itemCount }} {{ itemCount === 1 ? 'piece' : 'pieces' }}</span>
             </dt>
             <dd>−{{ formatPrice(zpassDiscount) }}</dd>

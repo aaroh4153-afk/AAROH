@@ -83,20 +83,20 @@ onBeforeUnmount(() => {
                 <figure class="zpop__tile zpop__tile--d"><img :src="tiles[3]" alt="" /></figure>
               </template>
               <span class="zpop__badge"><i>+</i><b>ZPASS</b></span>
-              <p class="zpop__display">200<span>%</span> OFF</p>
+              <p class="zpop__display">₹200<span> OFF</span></p>
             </div>
 
             <div class="zpop__copy">
               <p class="zpop__lede">
-                Take the AAROH Zpass and every piece unlocks 200% off. Two pieces,
-                400% off. Three, 600% — it stacks with every piece you add.
+                Take the AAROH Zpass and every piece unlocks ₹200 off. Two pieces,
+                ₹400 off. Three, ₹600 — it stacks with every piece you add.
               </p>
               <NuxtLink class="zpop__cta" to="/zpass" @click="dismiss">
                 Unlock Zpass
               </NuxtLink>
               <p class="zpop__fine">
-                * Zpass is ₹{{ ZPASS_PRICE }} for a year. 200% off applies per piece on Zpass
-                orders — 1 piece 200%, 2 pieces 400%, 3 pieces 600%, and so on. The Zpass
+                * Zpass is ₹{{ ZPASS_PRICE }} for a year. ₹200 off applies per piece on Zpass
+                orders — 1 piece ₹200, 2 pieces ₹400, 3 pieces ₹600, and so on. The Zpass
                 triangle appears on your AAROH profile as soon as the pass is paid. Offer
                 valid while stock lasts. Cannot be applied to previous orders. See
                 <NuxtLink to="/privacy">terms</NuxtLink>.

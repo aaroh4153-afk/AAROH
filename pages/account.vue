@@ -538,9 +538,9 @@ onMounted(async () => {
               {{ isPremium ? 'AAROH Zpass · premium member' : 'AAROH Zpass' }}
             </strong>
             <small v-if="isPremium && zpass">
-              200% off every piece · renews {{ formatMemberSince(zpass.expiresAt) }}
+              ₹200 off every piece · renews {{ formatMemberSince(zpass.expiresAt) }}
             </small>
-            <small v-else>200% off one piece, 400% off two, 600% off three.</small>
+            <small v-else>₹200 off one piece, ₹400 off two, ₹600 off three.</small>
           </div>
           <NuxtLink to="/zpass">{{ isPremium ? 'Manage pass' : 'Take Zpass' }}</NuxtLink>
         </div>

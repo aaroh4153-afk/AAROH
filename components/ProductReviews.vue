@@ -196,6 +196,17 @@ onMounted(async () => {
   await fetchReviews()
   if (signedIn.value) await loadOrders().catch(() => undefined)
 
+  // A delivered order opens the review popup once per session for this piece.
+  if (canReview.value) {
+    const key = `aaroh.review.${props.productId}`
+    try {
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1')
+        formOpen.value = true
+      }
+    } catch {}
+  }
+
   poll = setInterval(() => {
     if (document.visibilityState === 'visible') void fetchReviews(true)
   }, 15_000)
@@ -214,7 +225,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="voices" aria-labelledby="voices-lede">
+  <section class="voices" aria-label="Live reviews">
     <header class="voices__head">
       <p class="voices__eyebrow">
         <span class="voices__pulse" :class="{ 'voices__pulse--off': !live }" aria-hidden="true" />
@@ -225,11 +236,6 @@ onBeforeUnmount(() => {
           <span aria-hidden="true">·</span>
           {{ average }} / 5
         </template>
-      </p>
-
-      <p id="voices-lede" class="voices__lede">
-        Worn in, washed, and lived in. Reviews open once an AAROH order is delivered, and
-        publish here for everyone to see.
       </p>
 
       <button
@@ -318,40 +324,76 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <Transition name="review-panel">
         <div v-if="formOpen && canReview" class="review-panel" @click.self="formOpen = false">
-          <aside class="review-panel__sheet" role="dialog" aria-modal="true" aria-label="Write a review">
-            <header class="review-panel__head">
-              <div>
-                <p class="review-panel__eyebrow">Verified purchase</p>
-                <h2>Review {{ productName }}</h2>
-              </div>
-              <button type="button" class="review-panel__close" aria-label="Close review" @click="formOpen = false">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-                  <path d="M5 5l14 14M19 5 5 19" />
-                </svg>
-              </button>
-            </header>
+          <div class="review-panel__card" role="dialog" aria-modal="true" aria-label="Write a review">
+            <button type="button" class="review-panel__close" aria-label="Close review" @click="formOpen = false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M5 5l14 14M19 5 5 19" />
+              </svg>
+            </button>
 
-            <form class="review-panel__body" @submit.prevent="submitReview">
-              <div class="voices__stars" role="group" aria-label="Your rating">
+            <p class="review-panel__badge"><span aria-hidden="true" />Verified purchase</p>
+            <h2 class="review-panel__title">Review your<br />{{ productName }}</h2>
+
+            <form class="review-panel__form" @submit.prevent="submitReview">
+              <div
+                class="review-panel__stage"
+                :class="{ 'review-panel__stage--filled': photos.length }"
+              >
+                <img v-if="photos.length" :src="photos[0]" alt="Your review photo" />
+                <div v-else class="review-panel__stage-empty">
+                  <span class="review-panel__stage-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                      <rect x="3" y="4" width="18" height="16" rx="3" />
+                      <circle cx="9" cy="10" r="1.8" />
+                      <path d="m4 17 5-5 4 4 3-2 4 4" />
+                    </svg>
+                  </span>
+                  <strong>Add a photo of the piece</strong>
+                  <small>Optional · up to {{ REVIEW_LIMITS.maxImages }} shots</small>
+                </div>
                 <button
-                  v-for="star in 5"
-                  :key="star"
+                  class="review-panel__stage-btn"
                   type="button"
-                  :class="{ 'voices__star--on': star <= rating }"
-                  :aria-label="`${star} star${star === 1 ? '' : 's'}`"
-                  :aria-pressed="star === rating"
-                  @click="rating = star"
+                  :disabled="photos.length >= REVIEW_LIMITS.maxImages"
+                  @click="fileInput?.click()"
                 >
-                  ★
+                  {{ photos.length ? 'Add another photo' : 'Upload photos' }}
+                  <span>{{ photos.length }}/{{ REVIEW_LIMITS.maxImages }}</span>
                 </button>
               </div>
 
-              <label class="voices__field">
+              <input
+                ref="fileInput"
+                class="voices__file"
+                type="file"
+                accept="image/*"
+                multiple
+                @change="onFiles"
+              />
+
+              <div class="review-panel__stars">
+                <div class="voices__stars" role="group" aria-label="Your rating">
+                  <button
+                    v-for="star in 5"
+                    :key="star"
+                    type="button"
+                    :class="{ 'voices__star--on': star <= rating }"
+                    :aria-label="`${star} star${star === 1 ? '' : 's'}`"
+                    :aria-pressed="star === rating"
+                    @click="rating = star"
+                  >
+                    ★
+                  </button>
+                </div>
+                <span>{{ rating }} / 5</span>
+              </div>
+
+              <label class="review-panel__field">
                 <span>Your review · 40 words</span>
                 <textarea
                   v-model="body"
                   :maxlength="REVIEW_LIMITS.maxBody"
-                  rows="5"
+                  rows="4"
                   placeholder="How does it fit, how does it wash, where did you wear it?"
                   required
                 />
@@ -360,49 +402,23 @@ onBeforeUnmount(() => {
                 </small>
               </label>
 
-              <div class="voices__upload">
-                <input
-                  ref="fileInput"
-                  class="voices__file"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  @change="onFiles"
-                />
-                <button
-                  class="voices__upload-btn"
-                  type="button"
-                  :disabled="photos.length >= REVIEW_LIMITS.maxImages"
-                  @click="fileInput?.click()"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                    <path d="M12 16V4" />
-                    <path d="m7 9 5-5 5 5" />
-                    <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-                  </svg>
-                  Upload photos
-                  <span>{{ photos.length }}/{{ REVIEW_LIMITS.maxImages }}</span>
-                </button>
-
-                <div v-if="photos.length" class="voices__thumbs">
-                  <figure v-for="(photo, index) in photos" :key="index">
-                    <img :src="photo" alt="Your review photo" />
-                    <button type="button" aria-label="Remove photo" @click="removePhoto(index)">×</button>
-                  </figure>
-                </div>
+              <div v-if="photos.length > 1" class="voices__thumbs">
+                <figure v-for="(photo, index) in photos.slice(1)" :key="index">
+                  <img :src="photo" alt="Your review photo" />
+                  <button type="button" aria-label="Remove photo" @click="removePhoto(index + 1)">×</button>
+                </figure>
               </div>
 
               <p v-if="error" class="voices__message voices__message--error" role="alert">{{ error }}</p>
 
-              <button class="voices__submit" type="submit" :disabled="submitting">
+              <button class="review-panel__submit" type="submit" :disabled="submitting">
                 {{ submitting ? 'Publishing…' : 'Publish review' }}
               </button>
               <p class="review-panel__fine">
-                Only customers with a delivered order can review this piece. Photos appear with
-                your review on the product page.
+                Your review appears on this piece for everyone to see.
               </p>
             </form>
-          </aside>
+          </div>
         </div>
       </Transition>
     </Teleport>
@@ -418,6 +434,10 @@ onBeforeUnmount(() => {
 }
 
 .voices__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
   max-width: 980px;
   margin-inline: auto;
   text-align: center;
@@ -463,21 +483,12 @@ onBeforeUnmount(() => {
   }
 }
 
-.voices__lede {
-  max-width: 46ch;
-  margin: clamp(18px, 2.6vw, 26px) auto 0;
-  color: var(--text-secondary);
-  font-size: 0.86rem;
-  line-height: 1.7;
-}
-
 .voices__cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   min-height: 46px;
-  margin-top: 20px;
   padding-inline: 26px;
   border: 1px solid var(--ink);
   background: var(--ink);
@@ -497,7 +508,6 @@ onBeforeUnmount(() => {
 }
 
 .voices__gate {
-  margin-top: 18px;
   color: var(--text-muted);
   font-size: 0.74rem;
 }
@@ -830,83 +840,259 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-/* Right-side review popup */
+/* Centered review popup */
 .review-panel {
   position: fixed;
   inset: 0;
   z-index: 9100;
-  display: flex;
-  justify-content: flex-end;
-  background: rgba(18, 18, 24, 0.42);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-}
-
-.review-panel__sheet {
-  display: flex;
-  width: min(480px, 100%);
-  height: 100%;
-  flex-direction: column;
+  display: grid;
+  place-items: center;
+  padding: 20px;
   overflow-y: auto;
-  border-left: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 20px 0 0 20px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: -30px 0 80px -40px rgba(11, 18, 32, 0.55);
+  background:
+    radial-gradient(85% 70% at 12% 0%, rgba(150, 176, 255, 0.42), transparent 62%),
+    radial-gradient(75% 70% at 96% 100%, rgba(255, 198, 168, 0.4), transparent 64%),
+    rgba(244, 246, 252, 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
+  backdrop-filter: blur(14px) saturate(1.08);
 }
 
-.review-panel__head {
+.review-panel__card {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 22px 22px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.review-panel__eyebrow {
-  color: var(--primary);
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.review-panel__head h2 {
-  margin-top: 5px;
-  color: var(--ink);
-  font-family: var(--font-outfit);
-  font-size: 1.15rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  width: min(100%, 520px);
+  max-height: calc(100svh - 40px);
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: clamp(24px, 4vw, 34px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 30px;
+  background: #fff;
+  box-shadow:
+    0 44px 90px -50px rgba(20, 30, 62, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  text-align: center;
 }
 
 .review-panel__close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
   display: grid;
   width: 34px;
   height: 34px;
-  flex: none;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 50%;
-  background: var(--white);
+  background: rgba(17, 20, 32, 0.06);
   color: var(--ink);
   cursor: pointer;
 }
 
 .review-panel__close:hover {
-  border-color: var(--ink);
+  background: rgba(17, 20, 32, 0.12);
 }
 
-.review-panel__body {
+.review-panel__badge {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #4c5566;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.review-panel__badge span {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #d8f26f, #b4e23c);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.review-panel__title {
+  color: #0b1a33;
+  font-family: var(--font-outfit);
+  font-size: clamp(1.5rem, 4vw, 1.9rem);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+
+.review-panel__form {
   display: grid;
-  gap: 16px;
-  padding: 20px 22px 24px;
+  gap: 15px;
+  text-align: left;
+}
+
+.review-panel__stage {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 10;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 22px;
+  background:
+    radial-gradient(80% 90% at 18% 0%, #bcd5f7, transparent 70%),
+    radial-gradient(70% 90% at 100% 18%, #d9c8f5, transparent 65%),
+    linear-gradient(160deg, #e8f2fb, #cfeadf 55%, #f6e7d8);
+}
+
+.review-panel__stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.review-panel__stage-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 18px 46px;
+  color: #273a52;
+}
+
+.review-panel__stage-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 12px 26px -18px rgba(15, 26, 48, 0.6);
+}
+
+.review-panel__stage-empty strong {
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.review-panel__stage-empty small {
+  color: #5c6b80;
+  font-size: 0.66rem;
+}
+
+.review-panel__stage-btn {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #16233a;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 12px 26px -16px rgba(15, 26, 48, 0.55);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.review-panel__stage-btn span {
+  color: #7b869a;
+  font-size: 0.6rem;
+}
+
+.review-panel__stage-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.review-panel__stars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.review-panel__stars > span {
+  color: #8b93a6;
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.review-panel__field {
+  display: grid;
+  gap: 6px;
+}
+
+.review-panel__field > span {
+  color: #5b6577;
+  font: inherit;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.review-panel__field textarea {
+  padding: 13px 16px;
+  border: 1px solid #e2e6ef;
+  border-radius: 16px;
+  background: #f8f9fc;
+  color: var(--ink);
+  font-family: var(--font-bricolage);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  resize: none;
+}
+
+.review-panel__field textarea:focus-visible {
+  border-color: #b9c4d8;
+  background: #fff;
+  outline: none;
+}
+
+.review-panel__field small {
+  color: #9aa2b2;
+  font-size: 0.62rem;
+}
+
+.review-panel__field .voices__count--over {
+  color: var(--rust);
+}
+
+.review-panel__submit {
+  min-height: 50px;
+  border: 0;
+  border-radius: 999px;
+  background: #101828;
+  color: #fff;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.review-panel__submit:hover {
+  background: var(--primary);
+}
+
+.review-panel__submit:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .review-panel__fine {
-  color: var(--text-muted);
-  font-size: 0.64rem;
+  color: #9aa2b2;
+  font-size: 0.62rem;
   line-height: 1.5;
   text-align: center;
 }
@@ -916,9 +1102,9 @@ onBeforeUnmount(() => {
   transition: opacity 0.25s ease;
 }
 
-.review-panel-enter-active .review-panel__sheet,
-.review-panel-leave-active .review-panel__sheet {
-  transition: transform 0.32s var(--ease);
+.review-panel-enter-active .review-panel__card,
+.review-panel-leave-active .review-panel__card {
+  transition: transform 0.3s var(--ease), opacity 0.25s ease;
 }
 
 .review-panel-enter-from,
@@ -926,9 +1112,10 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-.review-panel-enter-from .review-panel__sheet,
-.review-panel-leave-to .review-panel__sheet {
-  transform: translateX(100%);
+.review-panel-enter-from .review-panel__card,
+.review-panel-leave-to .review-panel__card {
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
 }
 
 @media (max-width: 760px) {
@@ -936,15 +1123,13 @@ onBeforeUnmount(() => {
     flex-basis: min(78vw, 320px);
   }
 
-  .review-panel__sheet {
-    width: 100%;
-    border-radius: 20px 20px 0 0;
-    margin-top: 10vh;
-    height: 90vh;
+  .review-panel {
+    padding: 14px;
   }
 
-  .review-panel {
-    align-items: flex-end;
+  .review-panel__card {
+    max-height: calc(100svh - 28px);
+    border-radius: 26px;
   }
 }
 

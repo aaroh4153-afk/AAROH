@@ -5,14 +5,14 @@ import { useZpass } from '~/composables/useZpass'
 import { ZPASS_PRICE, zpassPerks, zpassTiers } from '~/data/zpass'
 import { isVerifiedAccount } from '~/utils/firebaseAuth'
 
-useHead({ title: 'AAROH Zpass — 200% off every piece · AAROH.' })
+useHead({ title: 'AAROH Zpass — ₹200 off every piece · AAROH.' })
 useSeoMeta({
-  title: 'AAROH Zpass — 200% off every piece · AAROH.',
+  title: 'AAROH Zpass — ₹200 off every piece · AAROH.',
   description:
-    'Take the AAROH Zpass: 200% off one piece, 400% off two, 600% off three. Premium members get early access, free shipping and a blue Zpass triangle on their profile.',
-  ogTitle: 'AAROH Zpass — 200% off every piece',
+    'Take the AAROH Zpass: ₹200 off one piece, ₹400 off two, ₹600 off three. Premium members get early access, free shipping and a blue Zpass triangle on their profile.',
+  ogTitle: 'AAROH Zpass — ₹200 off every piece',
   ogDescription:
-    'One pass, 200% off every piece. 1 piece 200% off, 2 pieces 400% off, 3 pieces 600% off.',
+    'One pass, ₹200 off every piece. 1 piece ₹200 off, 2 pieces ₹400 off, 3 pieces ₹600 off.',
 })
 
 const { user, profile } = useFirebaseAuth()
@@ -68,7 +68,7 @@ async function takePass() {
         <div class="zpass__masthead-foot">
           <p class="zpass__lead">
             AAROH Zpass is the studio membership. Take it once a year and every piece you
-            take unlocks 200% off. Two pieces, 400%. Three, 600%. It stacks with every
+            take unlocks ₹200 off. Two pieces, ₹400. Three, ₹600. It stacks with every
             piece you add.
           </p>
           <dl class="zpass__price">
@@ -89,7 +89,7 @@ async function takePass() {
           <span class="zpass__tier-count">
             {{ tier.pieces }} {{ tier.pieces === 1 ? 'piece' : 'pieces' }}
           </span>
-          <strong>{{ tier.percentOff }}<span>%</span></strong>
+          <strong>₹{{ tier.amountOff }}</strong>
           <small>off</small>
         </article>
       </section>
@@ -122,7 +122,7 @@ async function takePass() {
           <template v-else>
             <p class="zpass__card-state">{{ signedIn ? 'Ready when you are' : 'Members only' }}</p>
             <p class="zpass__card-price">₹{{ ZPASS_PRICE }}<span> / year</span></p>
-            <p class="zpass__card-meta">200% off every piece. Cancel by not renewing.</p>
+            <p class="zpass__card-meta">₹200 off every piece. Cancel by not renewing.</p>
 
             <div class="zpass__methods" role="group" aria-label="Payment method">
               <button
@@ -183,15 +183,15 @@ async function takePass() {
             <span>03</span>
             <div>
               <strong>Stack the off</strong>
-              <p>One piece 200% off, two 400%, three 600% — the pass multiplies with the bag.</p>
+              <p>One piece ₹200 off, two ₹400, three ₹600 — the pass stacks with the bag.</p>
             </div>
           </li>
         </ol>
       </section>
 
       <p class="zpass__fine">
-        * 200% off applies per piece on Zpass orders: 1 piece = 200%, 2 pieces = 400%,
-        3 pieces = 600%, and so on, up to four pieces per order. Offer valid while stock
+        * ₹200 off applies per piece on Zpass orders: 1 piece = ₹200, 2 pieces = ₹400,
+        3 pieces = ₹600, and so on, up to four pieces per order. Offer valid while stock
         lasts and cannot be applied to previous orders. Zpass is personal to the account
         and does not transfer. Read the <NuxtLink to="/privacy">terms and privacy notes</NuxtLink>.
       </p>

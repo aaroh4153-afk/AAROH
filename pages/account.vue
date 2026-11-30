@@ -17,6 +17,7 @@ import { useCart } from '~/composables/useCart'
 import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 import { useStore } from '~/composables/useStore'
 import { useWishlist } from '~/composables/useWishlist'
+import { useZpass } from '~/composables/useZpass'
 import { firstAvailableSize, type Product } from '~/data/products'
 import { isVerifiedAccount, requestFirebaseVerification, syncFirebaseUser } from '~/utils/firebaseAuth'
 import { formatPrice } from '~/utils/format'
@@ -41,6 +42,7 @@ const {
   reset: resetAccountState,
 } = useAccount()
 const { ids: wishlistIds, toggle: toggleWishlist } = useWishlist()
+const { isPremium, membership: zpass } = useZpass()
 const {
   items: cartItems,
   count: cartCount,
@@ -517,13 +519,30 @@ onMounted(async () => {
           </div>
           <div class="account-hero__copy">
             <p class="account-hero__eyebrow">AAROH. account</p>
-            <h1 id="account-title">{{ profile?.displayName || verifiedProfile.displayName || 'Your account' }}</h1>
+            <h1 id="account-title">
+              {{ profile?.displayName || verifiedProfile.displayName || 'Your account' }}
+              <PremiumMark v-if="isPremium" :size="11" />
+            </h1>
             <p class="account-panel__sub">{{ verifiedProfile.email }}</p>
           </div>
           <button class="account-signout" type="button" :disabled="busy" @click="signOutAccount">
             Sign out
           </button>
         </header>
+
+        <div class="account-zpass" :class="{ 'account-zpass--on': isPremium }">
+          <div>
+            <strong>
+              <PremiumMark v-if="isPremium" :size="8" />
+              {{ isPremium ? 'AAROH Zpass · premium member' : 'AAROH Zpass' }}
+            </strong>
+            <small v-if="isPremium && zpass">
+              200% off every piece · renews {{ formatMemberSince(zpass.expiresAt) }}
+            </small>
+            <small v-else>200% off one piece, 400% off two, 600% off three.</small>
+          </div>
+          <NuxtLink to="/zpass">{{ isPremium ? 'Manage pass' : 'Take Zpass' }}</NuxtLink>
+        </div>
 
         <nav class="account-tabs" aria-label="Account sections">
           <button
@@ -1045,6 +1064,57 @@ onMounted(async () => {
 .account-signout:hover:not(:disabled) {
   border-color: var(--ink);
   background: var(--bg-subtle);
+}
+
+.account-zpass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-top: 1.1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--bg-subtle);
+}
+
+.account-zpass--on {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--line));
+  background: var(--white);
+}
+
+.account-zpass div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.account-zpass strong {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  font-family: var(--font-outfit);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.account-zpass small {
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+}
+
+.account-zpass a {
+  flex: none;
+  padding-bottom: 0.1rem;
+  border-bottom: 1px solid currentColor;
+  color: var(--primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
 }
 
 .account-tabs {

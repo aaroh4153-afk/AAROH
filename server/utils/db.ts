@@ -252,6 +252,36 @@ async function createSchema(client: PoolClient): Promise<void> {
     CREATE INDEX IF NOT EXISTS user_addresses_uid_idx ON user_addresses(firebase_uid);
     CREATE UNIQUE INDEX IF NOT EXISTS user_addresses_one_default_idx
       ON user_addresses(firebase_uid) WHERE is_default;
+
+    -- AAROH Zpass: one live pass per customer, renewed a year at a time.
+    CREATE TABLE IF NOT EXISTS zpass_memberships (
+      firebase_uid text PRIMARY KEY REFERENCES auth_users(firebase_uid) ON DELETE CASCADE,
+      plan text NOT NULL DEFAULT 'Annual Zpass',
+      price integer NOT NULL DEFAULT 999,
+      payment_method text NOT NULL DEFAULT 'UPI',
+      status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired')),
+      activated_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL DEFAULT (now() + interval '1 year'),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    -- Reviews and customer photos, one per customer per piece.
+    CREATE TABLE IF NOT EXISTS product_reviews (
+      id text PRIMARY KEY,
+      product_id text NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      firebase_uid text REFERENCES auth_users(firebase_uid) ON DELETE SET NULL,
+      author_name text NOT NULL DEFAULT 'AAROH customer',
+      rating integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
+      body text NOT NULL,
+      images jsonb NOT NULL DEFAULT '[]'::jsonb,
+      order_id text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE INDEX IF NOT EXISTS product_reviews_product_idx
+      ON product_reviews(product_id, created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS product_reviews_author_idx
+      ON product_reviews(product_id, firebase_uid);
   `)
 }
 

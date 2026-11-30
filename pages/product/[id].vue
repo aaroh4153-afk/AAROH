@@ -485,6 +485,8 @@ onBeforeUnmount(() => {
         </NuxtLink>
       </div>
     </section>
+
+    <ProductReviews :product-id="piece.id" :product-name="piece.name" />
   </article>
 </template>
 

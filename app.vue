@@ -14,5 +14,7 @@ const showChrome = computed(() => route.meta.chrome !== false)
     </component>
     <SiteFooter v-if="showChrome" />
     <CartDrawer v-if="showChrome" />
+    <ZpassPopup v-if="showChrome" />
+    <CookieConsent v-if="showChrome" />
   </NuxtLayout>
 </template>

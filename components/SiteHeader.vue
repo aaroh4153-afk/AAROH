@@ -6,11 +6,13 @@ import { useCatalog } from '../composables/useCatalog'
 import { useFirebaseAuth } from '../composables/useFirebaseAuth'
 import { useMotion } from '../composables/useMotion'
 import { useStore } from '../composables/useStore'
+import { useZpass } from '../composables/useZpass'
 import { formatPrice, initials } from '../utils/format'
 
 const { count, toggleCart } = useCart()
 const { featuredProducts } = useStore()
 const { user: accountUser, profile: accountProfile } = useFirebaseAuth()
+const { isPremium } = useZpass()
 const route = useRoute()
 const { query, isSearchOpen, filteredProducts, isFiltering, toggleSearch, closeSearch } = useCatalog()
 
@@ -227,6 +229,7 @@ onBeforeUnmount(() => {
               <path d="M5.5 21a6.5 6.5 0 0 1 13 0" />
             </svg>
           </span>
+          <PremiumMark v-if="isPremium" class="account-btn__premium" :size="8" />
         </NuxtLink>
 
         <!-- Solid Black Cart Block (with reference basket icon) -->
@@ -674,6 +677,16 @@ onBeforeUnmount(() => {
 .nav-box-btn .account-btn__initials {
   font-size: 0.65rem;
   font-weight: 800;
+}
+
+/* Blue Zpass triangle on the signed-in avatar. */
+.nav-box-btn .account-btn__premium {
+  position: absolute;
+  right: 4px;
+  bottom: 5px;
+  margin: 0;
+  color: #1e40ff;
+  filter: drop-shadow(0 0 2px #fff);
 }
 
 .scroll-progress {

@@ -20,6 +20,7 @@ const live = ref(false)
 const formOpen = ref(false)
 const rating = ref(5)
 const body = ref('')
+const photos = ref<string[]>([])
 const submitting = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -28,6 +29,7 @@ let poll: ReturnType<typeof setInterval> | null = null
 const trackRef = ref<HTMLElement | null>(null)
 const atStart = ref(true)
 const atEnd = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
 
 const count = computed(() => feed.value.length)
 const signedIn = computed(() => Boolean(user.value))
@@ -90,6 +92,42 @@ async function fetchReviews(silent = false) {
   }
 }
 
+async function compressPhoto(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file)
+  const maxEdge = 1000
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Canvas is unavailable.')
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close?.()
+  return canvas.toDataURL('image/jpeg', 0.72)
+}
+
+async function onFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = [...(input.files ?? [])]
+  error.value = ''
+
+  for (const file of files) {
+    if (photos.value.length >= REVIEW_LIMITS.maxImages) break
+    if (!file.type.startsWith('image/')) continue
+    try {
+      photos.value.push(await compressPhoto(file))
+    } catch {
+      error.value = 'One of those photos could not be read. Try a JPG or PNG.'
+    }
+  }
+
+  input.value = ''
+}
+
+function removePhoto(index: number) {
+  photos.value.splice(index, 1)
+}
+
 async function submitReview() {
   if (submitting.value) return
   error.value = ''
@@ -118,7 +156,7 @@ async function submitReview() {
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
-        body: { rating: rating.value, body: body.value.trim() },
+        body: { rating: rating.value, body: body.value.trim(), images: photos.value },
       },
     )
 
@@ -130,6 +168,7 @@ async function submitReview() {
       : 0
 
     body.value = ''
+    photos.value = []
     rating.value = 5
     formOpen.value = false
     notice.value = 'Your review is live on this piece.'
@@ -144,6 +183,15 @@ function onVisibility() {
   if (document.visibilityState === 'visible') void fetchReviews(true)
 }
 
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && formOpen.value) formOpen.value = false
+}
+
+watch(formOpen, (open) => {
+  if (!import.meta.client) return
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+
 onMounted(async () => {
   await fetchReviews()
   if (signedIn.value) await loadOrders().catch(() => undefined)
@@ -153,17 +201,20 @@ onMounted(async () => {
   }, 15_000)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('resize', syncArrows)
+  window.addEventListener('keydown', onKeydown)
 })
 
 onBeforeUnmount(() => {
   if (poll) clearInterval(poll)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('resize', syncArrows)
+  window.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
 })
 </script>
 
 <template>
-  <section class="voices" aria-labelledby="voices-title">
+  <section class="voices" aria-labelledby="voices-lede">
     <header class="voices__head">
       <p class="voices__eyebrow">
         <span class="voices__pulse" :class="{ 'voices__pulse--off': !live }" aria-hidden="true" />
@@ -176,9 +227,9 @@ onBeforeUnmount(() => {
         </template>
       </p>
 
-      <p class="voices__lede">
-        Worn in, washed, Reviews open
-        once an AAROH order is delivered, and publish here for everyone to see.
+      <p id="voices-lede" class="voices__lede">
+        Worn in, washed, and lived in. Reviews open once an AAROH order is delivered, and
+        publish here for everyone to see.
       </p>
 
       <button
@@ -199,51 +250,7 @@ onBeforeUnmount(() => {
       </p>
     </header>
 
-    <form v-if="formOpen && canReview" class="voices__form" @submit.prevent="submitReview">
-      <div class="voices__form-head">
-        <h3>Review the {{ productName }}</h3>
-        <button class="voices__close" type="button" @click="formOpen = false">Close</button>
-      </div>
-
-      <div class="voices__stars" role="group" aria-label="Your rating">
-        <button
-          v-for="star in 5"
-          :key="star"
-          type="button"
-          :class="{ 'voices__star--on': star <= rating }"
-          :aria-label="`${star} star${star === 1 ? '' : 's'}`"
-          :aria-pressed="star === rating"
-          @click="rating = star"
-        >
-          ★
-        </button>
-      </div>
-
-      <label class="voices__field">
-        <span>Your review · 40 words</span>
-        <textarea
-          v-model="body"
-          :maxlength="REVIEW_LIMITS.maxBody"
-          rows="4"
-          placeholder="How does it fit, how does it wash, where did you wear it?"
-          required
-        />
-        <small :class="{ 'voices__count--over': wordCount > REVIEW_LIMITS.maxWords }">
-          {{ wordCount }} / {{ REVIEW_LIMITS.maxWords }} words
-        </small>
-      </label>
-
-      <p v-if="error" class="voices__message voices__message--error" role="alert">{{ error }}</p>
-
-      <button class="voices__submit" type="submit" :disabled="submitting">
-        {{ submitting ? 'Publishing…' : 'Publish review' }}
-      </button>
-    </form>
-
     <p v-if="notice" class="voices__message" role="status">{{ notice }}</p>
-    <p v-if="error && !formOpen" class="voices__message voices__message--error" role="alert">
-      {{ error }}
-    </p>
 
     <div v-if="loading" class="voices__empty">Loading the review feed…</div>
 
@@ -290,6 +297,16 @@ onBeforeUnmount(() => {
             </span>
           </header>
           <p>{{ review.body }}</p>
+          <div v-if="review.images.length" class="voices__card-photos">
+            <img
+              v-for="(image, index) in review.images"
+              :key="index"
+              :src="image"
+              :alt="`${productName} review photo ${index + 1}`"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
         </article>
       </div>
     </div>
@@ -297,6 +314,98 @@ onBeforeUnmount(() => {
     <div v-else class="voices__empty">
       <p>No reviews on this piece yet. If you have worn it, yours is the first voice.</p>
     </div>
+
+    <Teleport to="body">
+      <Transition name="review-panel">
+        <div v-if="formOpen && canReview" class="review-panel" @click.self="formOpen = false">
+          <aside class="review-panel__sheet" role="dialog" aria-modal="true" aria-label="Write a review">
+            <header class="review-panel__head">
+              <div>
+                <p class="review-panel__eyebrow">Verified purchase</p>
+                <h2>Review {{ productName }}</h2>
+              </div>
+              <button type="button" class="review-panel__close" aria-label="Close review" @click="formOpen = false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                  <path d="M5 5l14 14M19 5 5 19" />
+                </svg>
+              </button>
+            </header>
+
+            <form class="review-panel__body" @submit.prevent="submitReview">
+              <div class="voices__stars" role="group" aria-label="Your rating">
+                <button
+                  v-for="star in 5"
+                  :key="star"
+                  type="button"
+                  :class="{ 'voices__star--on': star <= rating }"
+                  :aria-label="`${star} star${star === 1 ? '' : 's'}`"
+                  :aria-pressed="star === rating"
+                  @click="rating = star"
+                >
+                  ★
+                </button>
+              </div>
+
+              <label class="voices__field">
+                <span>Your review · 40 words</span>
+                <textarea
+                  v-model="body"
+                  :maxlength="REVIEW_LIMITS.maxBody"
+                  rows="5"
+                  placeholder="How does it fit, how does it wash, where did you wear it?"
+                  required
+                />
+                <small :class="{ 'voices__count--over': wordCount > REVIEW_LIMITS.maxWords }">
+                  {{ wordCount }} / {{ REVIEW_LIMITS.maxWords }} words
+                </small>
+              </label>
+
+              <div class="voices__upload">
+                <input
+                  ref="fileInput"
+                  class="voices__file"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  @change="onFiles"
+                />
+                <button
+                  class="voices__upload-btn"
+                  type="button"
+                  :disabled="photos.length >= REVIEW_LIMITS.maxImages"
+                  @click="fileInput?.click()"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path d="M12 16V4" />
+                    <path d="m7 9 5-5 5 5" />
+                    <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+                  </svg>
+                  Upload photos
+                  <span>{{ photos.length }}/{{ REVIEW_LIMITS.maxImages }}</span>
+                </button>
+
+                <div v-if="photos.length" class="voices__thumbs">
+                  <figure v-for="(photo, index) in photos" :key="index">
+                    <img :src="photo" alt="Your review photo" />
+                    <button type="button" aria-label="Remove photo" @click="removePhoto(index)">×</button>
+                  </figure>
+                </div>
+              </div>
+
+              <p v-if="error" class="voices__message voices__message--error" role="alert">{{ error }}</p>
+
+              <button class="voices__submit" type="submit" :disabled="submitting">
+                {{ submitting ? 'Publishing…' : 'Publish review' }}
+              </button>
+              <p class="review-panel__fine">
+                Only customers with a delivered order can review this piece. Photos appear with
+                your review on the product page.
+              </p>
+            </form>
+          </aside>
+        </div>
+      </Transition>
+    </Teleport>
   </section>
 </template>
 
@@ -354,40 +463,11 @@ onBeforeUnmount(() => {
   }
 }
 
-.voices__head h2 {
-  margin-top: 10px;
-  font-family: var(--font-outfit);
-  font-size: clamp(2.1rem, 5.4vw, 4.2rem);
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 0.98;
-}
-
-.voices__rail {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-top: clamp(20px, 3vw, 30px);
-  color: var(--text-muted);
-  font-size: 0.56rem;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.voices__rail i {
-  display: block;
-  width: clamp(46px, 10vw, 120px);
-  height: 1px;
-  background: var(--line-strong);
-}
-
 .voices__lede {
   max-width: 46ch;
-  margin: 16px auto 0;
+  margin: clamp(18px, 2.6vw, 26px) auto 0;
   color: var(--text-secondary);
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   line-height: 1.7;
 }
 
@@ -429,45 +509,7 @@ onBeforeUnmount(() => {
   text-underline-offset: 0.18em;
 }
 
-/* Composer */
-.voices__form {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 640px);
-  margin: clamp(24px, 3vw, 34px) auto 0;
-  padding: clamp(18px, 3vw, 26px);
-  border: 1px solid var(--line-strong);
-  background: var(--white);
-  text-align: left;
-}
-
-.voices__form-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.voices__form-head h3 {
-  font-family: var(--font-outfit);
-  font-size: 1rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.voices__close {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.66rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-
+/* Composer fields (shared with the side panel) */
 .voices__stars {
   display: flex;
   gap: 4px;
@@ -478,7 +520,7 @@ onBeforeUnmount(() => {
   border: 0;
   background: transparent;
   color: #d4d4d4;
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   line-height: 1;
   cursor: pointer;
   transition: color 0.15s ease, transform 0.15s ease;
@@ -531,6 +573,78 @@ onBeforeUnmount(() => {
 
 .voices__field .voices__count--over {
   color: var(--rust);
+}
+
+.voices__upload {
+  display: grid;
+  gap: 10px;
+}
+
+.voices__file {
+  display: none;
+}
+
+.voices__upload-btn {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 16px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.voices__upload-btn span {
+  color: var(--text-muted);
+  font-size: 0.62rem;
+}
+
+.voices__upload-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.voices__thumbs {
+  display: flex;
+  gap: 8px;
+}
+
+.voices__thumbs figure {
+  position: relative;
+  width: 68px;
+  height: 82px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.voices__thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.voices__thumbs button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(11, 18, 32, 0.72);
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .voices__submit {
@@ -692,6 +806,19 @@ onBeforeUnmount(() => {
   line-height: 1.68;
 }
 
+.voices__card-photos {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.voices__card-photos img {
+  width: 72px;
+  height: 88px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+
 .voices__empty {
   max-width: 560px;
   margin: clamp(26px, 3vw, 38px) auto 0;
@@ -703,15 +830,134 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
+/* Right-side review popup */
+.review-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 9100;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(18, 18, 24, 0.42);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.review-panel__sheet {
+  display: flex;
+  width: min(480px, 100%);
+  height: 100%;
+  flex-direction: column;
+  overflow-y: auto;
+  border-left: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 20px 0 0 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: -30px 0 80px -40px rgba(11, 18, 32, 0.55);
+}
+
+.review-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 22px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.review-panel__eyebrow {
+  color: var(--primary);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.review-panel__head h2 {
+  margin-top: 5px;
+  color: var(--ink);
+  font-family: var(--font-outfit);
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.review-panel__close {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.review-panel__close:hover {
+  border-color: var(--ink);
+}
+
+.review-panel__body {
+  display: grid;
+  gap: 16px;
+  padding: 20px 22px 24px;
+}
+
+.review-panel__fine {
+  color: var(--text-muted);
+  font-size: 0.64rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.review-panel-enter-active,
+.review-panel-leave-active {
+  transition: opacity 0.25s ease;
+}
+
+.review-panel-enter-active .review-panel__sheet,
+.review-panel-leave-active .review-panel__sheet {
+  transition: transform 0.32s var(--ease);
+}
+
+.review-panel-enter-from,
+.review-panel-leave-to {
+  opacity: 0;
+}
+
+.review-panel-enter-from .review-panel__sheet,
+.review-panel-leave-to .review-panel__sheet {
+  transform: translateX(100%);
+}
+
 @media (max-width: 760px) {
   .voices__card {
     flex-basis: min(78vw, 320px);
+  }
+
+  .review-panel__sheet {
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    margin-top: 10vh;
+    height: 90vh;
+  }
+
+  .review-panel {
+    align-items: flex-end;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .voices__pulse {
     animation: none;
+  }
+
+  .review-panel-enter-active,
+  .review-panel-leave-active,
+  .review-panel-enter-active .review-panel__sheet,
+  .review-panel-leave-active .review-panel__sheet {
+    transition: none;
   }
 }
 </style>

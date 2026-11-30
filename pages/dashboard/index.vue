@@ -89,20 +89,26 @@ const topMax = computed(() => Math.max(1, ...top.value.map((entry) => entry.reve
 
 <template>
   <div class="overview">
-    <header class="studio-page-head">
-      <div>
+    <header class="overview__hero">
+      <span class="overview__hero-glow" aria-hidden="true" />
+      <div class="overview__hero-copy">
         <span class="overview__eyebrow">{{ today }}</span>
         <h1 class="studio-page-title">Good morning, Harshikesh.</h1>
         <p class="studio-page-sub">
           {{ pendingOrders.length }} orders need attention · {{ activeCount }} pieces live in the store.
         </p>
+        <div class="overview__pills">
+          <span class="overview__pill overview__pill--live">Store live</span>
+          <span class="overview__pill">{{ activeCount }} pieces</span>
+          <span class="overview__pill">{{ formatPrice(last7Revenue) }} in 7 days</span>
+        </div>
       </div>
-      <div class="studio-page-actions">
-        <NuxtLink to="/" class="studio-btn">
+      <div class="studio-page-actions overview__hero-actions">
+        <NuxtLink to="/" class="studio-btn overview__glass-btn">
           <DashIcon name="store" :size="15" />
           View store
         </NuxtLink>
-        <NuxtLink to="/dashboard/products/new" class="studio-btn studio-btn--primary">
+        <NuxtLink to="/dashboard/products/new" class="studio-btn overview__primary-btn">
           <DashIcon name="plus" :size="15" />
           Add product
         </NuxtLink>
@@ -324,14 +330,127 @@ const topMax = computed(() => Math.max(1, ...top.value.map((entry) => entry.reve
   gap: 18px;
 }
 
+.overview__hero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  overflow: hidden;
+  padding: clamp(22px, 3vw, 34px);
+  border-radius: 26px;
+  background:
+    radial-gradient(110% 150% at 88% 0%, rgba(146, 255, 95, 0.32), transparent 58%),
+    radial-gradient(80% 120% at 6% 110%, rgba(59, 130, 246, 0.4), transparent 62%),
+    linear-gradient(122deg, #0b1450 0%, #101c74 52%, #1a2a86 100%);
+  box-shadow: 0 34px 70px -44px rgba(11, 20, 80, 0.75);
+  color: #fff;
+}
+
+.overview__hero-glow {
+  position: absolute;
+  top: -40%;
+  right: 12%;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(146, 255, 95, 0.28), transparent 68%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.overview__hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 520px;
+}
+
 .overview__eyebrow {
   display: block;
-  margin-bottom: 5px;
-  color: #a3abbd;
+  margin-bottom: 6px;
+  color: rgba(255, 255, 255, 0.62);
   font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+.overview__hero .studio-page-title {
+  color: #fff;
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  letter-spacing: -0.045em;
+}
+
+.overview__hero .studio-page-sub {
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.overview__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.overview__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.64rem;
+  font-weight: 600;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.overview__pill--live {
+  color: #d9ffc2;
+}
+
+.overview__pill--live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--studio-lime);
+  box-shadow: 0 0 0 3px rgba(146, 255, 95, 0.18);
+}
+
+.overview__hero-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.overview__hero .overview__glass-btn {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.overview__hero .overview__glass-btn:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.overview__hero .overview__primary-btn {
+  border-color: transparent;
+  background: var(--studio-lime);
+  color: #0b1220;
+  box-shadow: 0 18px 34px -20px rgba(146, 255, 95, 0.8);
+}
+
+.overview__hero .overview__primary-btn:hover {
+  border-color: transparent;
+  background: var(--studio-lime-deep);
+  color: #0b1220;
 }
 
 .overview__stats {

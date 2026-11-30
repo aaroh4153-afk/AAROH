@@ -3,6 +3,7 @@ const { signIn, pending, error } = useStudioSession()
 
 const email = ref('aaroh4153@gmail.com')
 const password = ref('')
+const showPassword = ref(false)
 const localError = ref('')
 
 const message = computed(() => localError.value || error.value)
@@ -44,13 +45,33 @@ async function submit() {
 
         <label class="studio-login__field">
           <span>Password</span>
-          <input
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            placeholder="Studio password"
-          />
+          <span class="studio-login__password">
+            <input
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="current-password"
+              required
+              placeholder="Studio password"
+            />
+            <button
+              class="studio-login__toggle"
+              type="button"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            >
+              <svg v-if="showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M3 3l18 18" />
+                <path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-2.7 3.3" />
+                <path d="M6.3 7.1C3.7 8.9 2 12 2 12s3.6 6 10 6c1.5 0 2.8-.3 4-.8" />
+                <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+              </svg>
+              <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="2.6" />
+              </svg>
+            </button>
+          </span>
         </label>
 
         <p v-if="message" class="studio-login__error" role="alert">{{ message }}</p>
@@ -119,6 +140,39 @@ async function submit() {
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.studio-login__password {
+  position: relative;
+  display: block;
+}
+
+.studio-login__password input {
+  width: 100%;
+  padding-right: 2.7rem;
+}
+
+.studio-login__toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary, #666);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.studio-login__toggle:hover {
+  background: rgba(13, 24, 120, 0.07);
+  color: var(--primary);
 }
 
 .studio-login__field input {

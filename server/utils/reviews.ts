@@ -53,9 +53,37 @@ export async function loadProductReviews(productId: string): Promise<ProductRevi
   return rows.map(mapReview)
 }
 
+function parseImages(input: unknown): string[] {
+  if (input === undefined || input === null) return []
+  if (!Array.isArray(input)) {
+    throw createError({ statusCode: 400, statusMessage: 'Review photos must be a list.' })
+  }
+  if (input.length > REVIEW_LIMITS.maxImages) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: `Add no more than ${REVIEW_LIMITS.maxImages} photos.`,
+    })
+  }
+
+  return input.map((entry) => {
+    const value = String(entry ?? '').trim()
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(value)) {
+      throw createError({ statusCode: 400, statusMessage: 'Upload photos as JPG, PNG or WebP.' })
+    }
+    if (value.length > REVIEW_LIMITS.maxImageChars) {
+      throw createError({
+        statusCode: 413,
+        statusMessage: 'One of those photos is too large. Try a smaller image.',
+      })
+    }
+    return value
+  })
+}
+
 export interface ReviewInput {
   rating: number
   body: string
+  images: string[]
 }
 
 function parseReview(input: unknown): ReviewInput {
@@ -81,7 +109,7 @@ function parseReview(input: unknown): ReviewInput {
     })
   }
 
-  return { rating, body: text }
+  return { rating, body: text, images: parseImages(body.images) }
 }
 
 /**
@@ -133,16 +161,25 @@ export async function saveProductReview(
     `INSERT INTO product_reviews (
        id, product_id, firebase_uid, author_name, rating, body, images, order_id, created_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, '[]'::jsonb, $7, now())
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, now())
      ON CONFLICT (product_id, firebase_uid) DO UPDATE SET
        author_name = EXCLUDED.author_name,
        rating = EXCLUDED.rating,
        body = EXCLUDED.body,
-       images = '[]'::jsonb,
+       images = EXCLUDED.images,
        order_id = EXCLUDED.order_id,
        created_at = now()
      RETURNING id, product_id, author_name, rating, body, images, created_at`,
-    [randomUUID(), productId, decoded.uid, authorName, review.rating, review.body, order.id],
+    [
+      randomUUID(),
+      productId,
+      decoded.uid,
+      authorName,
+      review.rating,
+      review.body,
+      JSON.stringify(review.images),
+      order.id,
+    ],
   )
 
   const saved = rows[0]

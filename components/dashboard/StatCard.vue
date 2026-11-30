@@ -64,13 +64,21 @@ const sparkPath = computed(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px 18px 14px;
+  gap: 12px;
+  padding: 20px 20px 16px;
   overflow: hidden;
-  border: 1px solid var(--studio-line);
-  border-radius: 2px;
-  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.82);
   box-shadow: var(--studio-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.stat:hover {
+  box-shadow: 0 28px 56px -36px rgba(13, 24, 120, 0.4);
+  transform: translateY(-1px);
 }
 
 .stat__head {
@@ -89,17 +97,17 @@ const sparkPath = computed(() => {
 
 .stat__icon {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   place-items: center;
-  border-radius: 4px;
+  border-radius: 10px;
   background: var(--studio-navy-soft);
   color: var(--primary);
 }
 
 .stat__value {
   color: var(--studio-ink);
-  font-size: clamp(1.35rem, 2.2vw, 1.72rem);
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1;

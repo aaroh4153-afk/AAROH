@@ -65,9 +65,24 @@ export default defineNuxtConfig({
       ],
       script: [
         {
+          innerHTML: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+        },
+        {
+          src: 'https://www.googletagmanager.com/gtm.js?id=GTM-T2LRCJGW',
+          async: true,
+        },
+        {
           src: 'https://cloud.umami.is/script.js',
           defer: true,
           'data-website-id': 'bfc7238c-04f8-4847-a4ac-52237d792eec',
+        },
+      ],
+      noscript: [
+        {
+          innerHTML:
+            '<iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T2LRCJGW" height="0" width="0" style="display:none;visibility:hidden"></iframe>',
         },
       ],
     },

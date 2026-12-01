@@ -63,6 +63,13 @@ export default defineNuxtConfig({
           href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Outfit:wght@100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap',
         },
       ],
+      script: [
+        {
+          src: 'https://cloud.umami.is/script.js',
+          defer: true,
+          'data-website-id': 'bfc7238c-04f8-4847-a4ac-52237d792eec',
+        },
+      ],
     },
   },
 

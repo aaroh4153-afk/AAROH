@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts" 
+defer src="https://cloud.umami.is/script.js" data-website-id="bfc7238c-04f8-4847-a4ac-52237d792eec">
 const route = useRoute()
 const showChrome = computed(() => route.meta.chrome !== false)
 </script>

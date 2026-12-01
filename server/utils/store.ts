@@ -61,6 +61,7 @@ interface ProductRow {
   status: ProductStatus
   featured: boolean
   rail: boolean
+  stock: number | null
   created_at: Date | string
 }
 
@@ -209,6 +210,7 @@ function toProduct(row: ProductRow, sizes: ProductSize[]): Product {
     status: row.status,
     featured: row.featured,
     rail: row.rail ? true : undefined,
+    stock: row.stock === null || row.stock === undefined ? undefined : Math.max(0, row.stock),
     createdAt: toIso(row.created_at),
   }
 }
@@ -299,6 +301,12 @@ export function parseProductInput(input: unknown, fallbackId?: string): Product 
       ? undefined
       : Math.max(0, Math.round(Number(body.compareAtPrice) || 0))
 
+  // Studio-entered units on hand. Left out, the piece falls back to its size totals.
+  const stock =
+    body.stock === undefined || body.stock === null || body.stock === ''
+      ? undefined
+      : Math.max(0, Math.round(Number(body.stock) || 0))
+
   return {
     id,
     sku: String(body.sku ?? '').trim(),
@@ -313,6 +321,7 @@ export function parseProductInput(input: unknown, fallbackId?: string): Product 
     details: toStringArray(body.details),
     images: toStringArray(body.images),
     sizes,
+    stock,
     status,
     featured: Boolean(body.featured),
     rail: Boolean(body.rail),
@@ -485,12 +494,12 @@ export async function upsertProduct(product: Product): Promise<Product> {
       `INSERT INTO products (
          id, sku, name, colour, hex, category_id, collection_id, price,
          compare_at_price, description, details, images, status, featured,
-         rail, created_at, position
+         rail, stock, created_at, position
        )
        VALUES (
          $1, $2, $3, $4, $5, $6, $7, $8,
          $9, $10, $11::jsonb, $12::jsonb, $13, $14,
-         $15, $16, COALESCE((SELECT MIN(position) - 1 FROM products), 0)
+         $15, $16, $17, COALESCE((SELECT MIN(position) - 1 FROM products), 0)
        )
        ON CONFLICT (id) DO UPDATE SET
          sku = EXCLUDED.sku,
@@ -506,7 +515,8 @@ export async function upsertProduct(product: Product): Promise<Product> {
          images = EXCLUDED.images,
          status = EXCLUDED.status,
          featured = EXCLUDED.featured,
-         rail = EXCLUDED.rail
+         rail = EXCLUDED.rail,
+         stock = EXCLUDED.stock
        RETURNING *`,
       [
         product.id,
@@ -524,6 +534,7 @@ export async function upsertProduct(product: Product): Promise<Product> {
         product.status,
         product.featured,
         Boolean(product.rail),
+        product.stock ?? null,
         product.createdAt,
       ],
     )
@@ -746,9 +757,15 @@ export async function createOrder(
         name: string
         price: number
         images: unknown
-        stock: number
+        size_stock: number
+        available: number
       }>(
-        `SELECT p.name, p.price, p.images, ps.stock
+        `SELECT p.name, p.price, p.images, ps.stock AS size_stock,
+                COALESCE(
+                  p.stock,
+                  (SELECT SUM(ps2.stock) FROM product_sizes ps2 WHERE ps2.product_id = p.id),
+                  0
+                ) AS available
          FROM products p
          JOIN product_sizes ps ON ps.product_id = p.id AND ps.size = $2
          WHERE p.id = $1 AND p.status = 'active'
@@ -763,10 +780,19 @@ export async function createOrder(
             'One of the pieces in your bag is no longer available. Refresh your bag and try again.',
         })
       }
-      if (product.stock < quantity) {
+      if (product.available < quantity) {
         throw createError({
           statusCode: 409,
-          statusMessage: `Only ${product.stock} left in ${product.name} (size ${size}).`,
+          statusMessage:
+            product.available <= 0
+              ? `${product.name} is out of stock.`
+              : `Only ${product.available} left in ${product.name}.`,
+        })
+      }
+      if (product.size_stock < quantity) {
+        throw createError({
+          statusCode: 409,
+          statusMessage: `Only ${product.size_stock} left in ${product.name} (size ${size}).`,
         })
       }
 
@@ -852,6 +878,21 @@ export async function createOrder(
           item.price,
           index,
         ],
+      )
+    }
+
+    // Sold pieces come off the studio's units on hand, so a piece can run out
+    // and the product card shows "Stock completed" until it is restocked.
+    for (const item of canonicalItems) {
+      await client.query(
+        `UPDATE products SET stock = GREATEST(0, stock - $2)
+         WHERE id = $1 AND stock IS NOT NULL`,
+        [item.productId, item.quantity],
+      )
+      await client.query(
+        `UPDATE product_sizes SET stock = GREATEST(0, stock - $2)
+         WHERE product_id = $1 AND size = $3`,
+        [item.productId, item.quantity, item.size],
       )
     }
   })

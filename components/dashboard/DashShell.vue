@@ -4,10 +4,6 @@ import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 import { useStore } from '~/composables/useStore'
 import { useStudioSession } from '~/composables/useStudioSession'
 
-const props = withDefaults(defineProps<{ variant?: 'brand' | 'admin' }>(), {
-  variant: 'brand',
-})
-
 const route = useRoute()
 const { pendingOrders, persistError } = useStore()
 const { user } = useFirebaseAuth()
@@ -38,22 +34,16 @@ const brandNav = [
   { label: 'Reports', to: '/dashboard/reports', icon: 'chart' },
 ]
 
-const adminNav = [
-  { label: 'Order management', to: '/admin', icon: 'receipt', badge: true },
-  { label: 'Products', to: '/admin/products', icon: 'box' },
-  { label: 'Customers', to: '/admin/customers', icon: 'users' },
-]
-
-const nav = computed(() => (props.variant === 'admin' ? adminNav : brandNav))
+const nav = brandNav
 
 const title = computed(() => {
   const metaTitle = route.meta.title
   if (typeof metaTitle === 'string' && metaTitle) return metaTitle
-  return props.variant === 'admin' ? 'Admin console' : 'Overview'
+  return 'Overview'
 })
 
 function isActive(to: string) {
-  if (to === '/dashboard' || to === '/admin') return route.path === to
+  if (to === '/dashboard') return route.path === to
   return route.path === to || route.path.startsWith(`${to}/`)
 }
 
@@ -80,7 +70,7 @@ watch(
             <span class="studio-brand__mark">A</span>
             <span class="studio-brand__word">
               AAROH.
-              <small>{{ variant === 'admin' ? 'admin' : 'studio' }}</small>
+              <small>studio</small>
             </span>
           </NuxtLink>
 
@@ -96,16 +86,16 @@ watch(
 
         <div class="studio-workspace">
           <span class="studio-workspace__avatar" aria-hidden="true">
-            {{ variant === 'admin' ? 'AR' : 'AS' }}
+            AS
           </span>
           <span class="studio-workspace__text">
-            <strong>{{ variant === 'admin' ? 'AAROH. Platform' : 'Aaroh Studio' }}</strong>
-            <small>{{ variant === 'admin' ? 'Admin access' : 'Brand owner' }}</small>
+            <strong>Aaroh Studio</strong>
+            <small>Brand owner</small>
           </span>
           <DashIcon name="chevronDown" :size="14" class="studio-workspace__chevron" />
         </div>
 
-        <nav class="studio-nav" :aria-label="variant === 'admin' ? 'Admin' : 'Studio'">
+        <nav class="studio-nav" aria-label="Studio">
           <div class="studio-nav__group">
             <span class="studio-nav__label">Main menu</span>
             <NuxtLink
@@ -144,7 +134,7 @@ watch(
             </a>
           </div>
 
-          <div v-if="variant === 'brand'" class="studio-nav__group">
+          <div class="studio-nav__group">
             <span class="studio-nav__label">Workspace</span>
             <NuxtLink
               to="/dashboard/settings"
@@ -161,14 +151,6 @@ watch(
 
       <div class="studio-sidebar__bottom">
         <div class="studio-sidebar__links">
-          <NuxtLink v-if="variant === 'brand'" to="/admin" class="studio-sidebar__link">
-            <DashIcon name="shield" :size="15" />
-            <span>Admin console</span>
-          </NuxtLink>
-          <NuxtLink v-else to="/dashboard" class="studio-sidebar__link">
-            <DashIcon name="store" :size="15" />
-            <span>Brand studio</span>
-          </NuxtLink>
           <NuxtLink to="/" class="studio-sidebar__link">
             <DashIcon name="external" :size="15" />
             <span>View storefront</span>
@@ -177,16 +159,16 @@ watch(
 
         <div class="studio-user">
           <span class="studio-user__avatar">
-            {{ variant === 'admin' ? 'AD' : user ? accountInitials : studioSession ? 'AO' : '—' }}
+            {{ user ? accountInitials : studioSession ? 'AO' : '—' }}
           </span>
           <span class="studio-user__text">
             <strong>
-              {{ variant === 'admin' ? 'AAROH. Admin' : user ? accountName : studioSession?.email || 'Signed out' }}
+              {{ user ? accountName : studioSession?.email || 'Signed out' }}
             </strong>
-            <small>{{ variant === 'admin' ? 'Platform admin' : user || studioSession ? 'Studio owner' : 'Sign in to save' }}</small>
+            <small>{{ user || studioSession ? 'Studio owner' : 'Sign in to save' }}</small>
           </span>
           <button
-            v-if="variant !== 'admin' && studioSession"
+            v-if="studioSession"
             class="studio-user__signin"
             type="button"
             @click="signOutStudio"
@@ -194,7 +176,7 @@ watch(
             Sign out
           </button>
           <NuxtLink
-            v-else-if="!user && variant !== 'admin'"
+            v-else-if="!user"
             class="studio-user__signin"
             to="/dashboard"
           >
@@ -220,7 +202,7 @@ watch(
           </button>
 
           <div class="studio-topbar__titles">
-            <span>{{ variant === 'admin' ? 'Admin' : 'Studio' }}</span>
+            <span>Studio</span>
             <h1>{{ title }}</h1>
           </div>
         </div>
@@ -234,7 +216,6 @@ watch(
           </button>
 
           <NuxtLink
-            v-if="variant === 'brand'"
             to="/dashboard/products/new"
             class="studio-btn studio-btn--primary studio-btn--icon studio-topbar__add"
             aria-label="Add product"

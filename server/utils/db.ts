@@ -223,6 +223,9 @@ async function createSchema(client: PoolClient): Promise<void> {
     CREATE UNIQUE INDEX IF NOT EXISTS auth_users_phone_unique_idx
       ON auth_users (phone) WHERE phone <> '';
 
+    -- Studio-set units on hand for the whole piece. NULL means "derive it from the size stocks".
+    ALTER TABLE products ADD COLUMN IF NOT EXISTS stock integer CHECK (stock >= 0);
+
     ALTER TABLE orders
       ADD COLUMN IF NOT EXISTS firebase_uid text REFERENCES auth_users(firebase_uid) ON DELETE SET NULL;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key text;

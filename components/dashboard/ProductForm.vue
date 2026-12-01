@@ -47,6 +47,13 @@ function initialSizes(): SizeRow[] {
   })
 }
 
+function initialStock(): number {
+  if (typeof props.product?.stock === 'number') return props.product.stock
+  return initialSizes()
+    .filter((row) => row.enabled)
+    .reduce((total, row) => total + row.stock, 0)
+}
+
 const form = reactive({
   name: props.product?.name ?? '',
   colour: props.product?.colour ?? '',
@@ -62,6 +69,7 @@ const form = reactive({
   featured: props.product?.featured ?? false,
   images: [...(props.product?.images ?? [])],
   sizes: initialSizes(),
+  stock: initialStock(),
 })
 
 const errors = reactive<Record<string, string>>({})
@@ -93,6 +101,7 @@ function validate(): boolean {
   if (!form.description.trim()) errors.description = 'Add a short description.'
   if (!activeSizes.value.length) errors.sizes = 'Enable at least one size.'
   if (activeSizes.value.some((row) => Number(row.stock) < 0)) errors.sizes = 'Stock cannot be negative.'
+  if (Number(form.stock) < 0) errors.stock = 'Items available cannot be negative.'
 
   return Object.keys(errors).length === 0
 }
@@ -123,6 +132,7 @@ function payload(status: ProductStatus): ProductDraft {
       .filter(Boolean),
     images: form.images.length ? [...form.images] : ['/images/products/hoodie-hanger-front.png'],
     sizes,
+    stock: Math.max(0, Math.round(Number(form.stock) || 0)),
     status,
     featured: form.featured,
   }
@@ -258,6 +268,22 @@ watch(
             <span class="studio-badge studio-badge--neutral">{{ totalUnits }} units</span>
           </div>
           <div class="studio-card__body product-form__stack">
+            <label class="product-form__total-stock">
+              <span class="product-form__total-stock-label">Items available</span>
+              <input
+                v-model.number="form.stock"
+                class="studio-input product-form__stock"
+                type="number"
+                min="0"
+                step="1"
+                aria-label="Total items available for this piece"
+              />
+              <span v-if="errors.stock" class="studio-error">{{ errors.stock }}</span>
+              <span v-else class="studio-hint">
+                Total units for this piece. Every order takes them off, and at 0 the product card
+                reads “Stock completed” until you add more.
+              </span>
+            </label>
             <div class="product-form__sizes">
               <div
                 v-for="row in form.sizes"
@@ -524,6 +550,25 @@ watch(
   color: var(--studio-ink);
   font-size: 0.78rem;
   font-weight: 700;
+}
+
+.product-form__total-stock {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 96px;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(15, 18, 60, 0.08);
+}
+
+.product-form__total-stock-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.product-form__total-stock .studio-hint,
+.product-form__total-stock .studio-error {
+  grid-column: 1 / -1;
 }
 
 .product-form__stock {

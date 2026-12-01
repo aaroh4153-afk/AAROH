@@ -28,6 +28,8 @@ export interface Product {
   details: string[]
   images: string[]
   sizes: ProductSize[]
+  /** Units on hand for the whole piece, set by the studio. Falls back to the size totals. */
+  stock?: number
   status: ProductStatus
   featured: boolean
   /** Sits on the 3D rail in the hero. */
@@ -51,6 +53,9 @@ export interface Collection {
 }
 
 export function totalStock(product: Product): number {
+  if (typeof product.stock === 'number' && Number.isFinite(product.stock)) {
+    return Math.max(0, Math.round(product.stock))
+  }
   return product.sizes.reduce((total, size) => total + size.stock, 0)
 }
 
@@ -64,7 +69,7 @@ export function stockState(product: Product): StockState {
 
 export function stockLabel(product: Product): string {
   const state = stockState(product)
-  if (state === 'out') return 'Sold out'
+  if (state === 'out') return 'Stock completed'
   if (state === 'low') return `Only ${totalStock(product)} left`
   return 'In stock'
 }

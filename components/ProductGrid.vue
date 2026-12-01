@@ -387,7 +387,7 @@ onBeforeUnmount(() => {
               draggable="false"
             />
 
-            <span v-if="stockState(product) === 'out'" class="rtw-flag rtw-flag--out">Sold out</span>
+            <span v-if="stockState(product) === 'out'" class="rtw-flag rtw-flag--out">Stock completed</span>
             <span v-else-if="discountPercent(product)" class="rtw-flag rtw-flag--sale">
               −{{ discountPercent(product) }}%
             </span>
@@ -419,7 +419,7 @@ onBeforeUnmount(() => {
                 <path d="M3 6h18" />
                 <path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
-              <span>{{ stockState(product) === 'out' ? 'Sold out' : 'Add to cart' }}</span>
+              <span>{{ stockState(product) === 'out' ? 'Stock completed' : 'Add to cart' }}</span>
             </button>
           </div>
 

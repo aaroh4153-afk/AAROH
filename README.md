@@ -35,12 +35,13 @@ The old `RENDER_STATIC_SITE=true` path only produces a frontend preview and omit
 - `components/StorySection.vue`: founder and brand story.
 - `data/products.ts`: product data. Prices are placeholders.
 - `app.vue`: title, description, Open Graph, canonical URL and organization schema.
-- `public/`: robots.txt, sitemap.xml and favicon.svg.
+- `public/`: favicon.svg and static images.
+- `server/routes/sitemap.xml.ts` and `server/routes/robots.txt.ts`: generated per request, so every URL and the `Sitemap:` line use the domain that actually served the request (no hardcoded host to drift out of date).
 
 ## Before launch
 
 1. Replace the placeholder prices, product names and story copy. The story was drafted from the Instagram profile and reels, not from facts you supplied.
-2. Set `siteUrl` in `nuxt.config.ts`, and update the domain in `public/sitemap.xml` and `public/robots.txt`.
+2. Set `siteUrl` in `nuxt.config.ts` (or `NUXT_PUBLIC_SITE_URL` in the environment) so canonical and Open Graph URLs match the live domain. The sitemap needs no edit — it uses the request's own host.
 3. Add `public/og-image.png` (1200 x 630) and `public/logo.png` (square, at least 512 px). Both are referenced by the SEO tags.
 4. When you have real product pages (Shopify or elsewhere), point each product's `url` at it and add Product structured data with real prices and availability. Until then the schema is left out on purpose.
 5. Submit the sitemap in Google Search Console and check the page with PageSpeed Insights and the Rich Results Test.

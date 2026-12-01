@@ -31,7 +31,6 @@ function backToTop() {
               <li><NuxtLink to="/#ready-to-wear">Categories</NuxtLink></li>
               <li><NuxtLink to="/#campaign">Campaign</NuxtLink></li>
               <li><NuxtLink to="/dashboard">Brand dashboard</NuxtLink></li>
-              <li><NuxtLink to="/admin">Admin console</NuxtLink></li>
             </ul>
           </div>
 
@@ -40,7 +39,7 @@ function backToTop() {
             <h3 class="site-footer__heading">BENEFITS</h3>
             <ul class="site-footer__links">
               <li><NuxtLink to="/#ready-to-wear">Core collection</NuxtLink></li>
-              <li><NuxtLink to="/shop">New season</NuxtLink></li>
+              <li><NuxtLink to="https://www.instagram.com/racan.ai/">Build By Racan</NuxtLink></li>
               <li><NuxtLink to="/story">Our story</NuxtLink></li>
               <li><button type="button" class="site-footer__link-btn" @click="backToTop">Back to top</button></li>
             </ul>

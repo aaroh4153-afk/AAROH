@@ -21,7 +21,7 @@ watch(
 <template>
   <StudioLogin v-if="!session" />
 
-  <DashShell v-else variant="brand">
+  <DashShell v-else>
     <slot />
   </DashShell>
 </template>

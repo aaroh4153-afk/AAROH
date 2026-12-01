@@ -403,7 +403,7 @@ onBeforeUnmount(() => {
               :disabled="availability === 'out' || !selectedSize"
               @click="addToBag"
             >
-              {{ added || (availability === 'out' ? 'Sold out' : 'Buy Now') }}
+              {{ added || (availability === 'out' ? 'Stock completed' : 'Buy Now') }}
             </button>
           </div>
 

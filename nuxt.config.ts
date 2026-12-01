@@ -107,7 +107,7 @@ gtag('js', new Date());`,
       ? {
           crawlLinks: true,
           routes: ['/'],
-          ignore: ['/account', '/admin', '/dashboard', '/api'],
+          ignore: ['/account', '/dashboard', '/api'],
         }
       : { crawlLinks: false, routes: [] },
   },

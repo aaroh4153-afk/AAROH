@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
             <p v-if="!studioSession" class="studio-hint" role="status">
               Sign in with the studio owner email and password to save settings and banners.
             </p>
-            <p v-if="bannersLoading" class="studio-hint" role="status">Loading current banners…</p>
+            <AarohLoader v-if="bannersLoading" label="Loading current banners" compact />
           </div>
         </section>
 

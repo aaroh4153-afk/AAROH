@@ -300,7 +300,9 @@ async function placeOrderNow() {
     </header>
 
     <ClientOnly>
-      <p v-if="!hydrated" class="checkout-loading" role="status">Loading your bag…</p>
+      <div v-if="!hydrated" class="checkout-loading">
+        <AarohLoader label="Loading your bag" compact />
+      </div>
       <section v-else-if="placedOrder" class="checkout-confirm" aria-labelledby="checkout-confirm-title">
       <p class="checkout-confirm__eyebrow">Order placed</p>
       <h1 id="checkout-confirm-title">Thank you, {{ placedOrder.customer.name.split(' ')[0] }}.</h1>
@@ -570,7 +572,9 @@ async function placeOrderNow() {
     </div>
 
       <template #fallback>
-        <p class="checkout-loading" role="status">Loading your bag…</p>
+        <div class="checkout-loading">
+          <AarohLoader label="Loading your bag" compact />
+        </div>
       </template>
     </ClientOnly>
 

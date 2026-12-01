@@ -5,6 +5,7 @@ const showChrome = computed(() => route.meta.chrome !== false)
 
 <template>
   <NuxtLayout>
+    <NuxtLoadingIndicator color="#0012db" :height="3" :throttle="120" />
     <a v-if="showChrome" class="skip-link" href="#main">Skip to content</a>
     <IntroLoader v-if="showChrome && route.path !== '/story' && route.path !== '/shop'" />
     <AnnouncementBar v-if="showChrome" />

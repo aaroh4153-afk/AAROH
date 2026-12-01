@@ -8,6 +8,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig().public
   const user = useState<User | null>('aaroh.firebase.user', () => null)
   const profile = useState<FirebaseProfile | null>('aaroh.firebase.profile', () => null)
+  const ready = useState<boolean>('aaroh.firebase.ready', () => false)
   let auth: Auth | null = null
   let authGeneration = 0
 
@@ -27,6 +28,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     !config.firebaseAppId
   ) {
     console.warn('[aaroh/auth] Firebase web configuration is incomplete.')
+    ready.value = true
   } else {
     const app =
       getApps().find((entry) => entry.name === 'aaroh-client') ??
@@ -44,6 +46,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     onAuthStateChanged(auth, (nextUser) => {
       const generation = ++authGeneration
+      ready.value = true
       user.value = nextUser
       if (!nextUser || !isVerifiedAccount(nextUser)) {
         profile.value = null

@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
 
     <p v-if="notice" class="voices__message" role="status">{{ notice }}</p>
 
-    <div v-if="loading" class="voices__empty">Loading the review feed…</div>
+    <AarohLoader v-if="loading" label="Loading the review feed" compact />
 
     <div v-else-if="feed.length" class="voices__feed">
       <div class="voices__feed-head">

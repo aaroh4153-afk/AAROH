@@ -53,6 +53,10 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#1E40FF' },
+        {
+          name: 'google-site-verification',
+          content: 'AwZ-n6WcgjpeDOmSQeaEehVHLsgUTNGj8tVAdoCEYUM',
+        },
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },

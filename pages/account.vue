@@ -27,7 +27,7 @@ useHead({ title: 'Your account · AAROH.' })
 
 const route = useRoute()
 const router = useRouter()
-const { auth, user, profile } = useFirebaseAuth()
+const { auth, user, profile, ready: authReady } = useFirebaseAuth()
 const { products } = useStore()
 const studio = useStudioSession()
 const {
@@ -507,7 +507,12 @@ onMounted(async () => {
       :class="{ 'account-panel--wide': Boolean(verifiedProfile) }"
       aria-labelledby="account-title"
     >
-      <template v-if="verifiedProfile">
+      <template v-if="!authReady">
+        <AarohLoader label="Checking your AAROH account" />
+        <h1 id="account-title" class="sr-only">Your AAROH account</h1>
+      </template>
+
+      <template v-else-if="verifiedProfile">
         <header class="account-hero">
           <div class="account-avatar" aria-hidden="true">
             <img
@@ -819,7 +824,7 @@ onMounted(async () => {
               <dd>{{ formatMemberSince(profile.createdAt) }}</dd>
             </div>
           </dl>
-          <p v-else class="account-panel__sub" role="status">Loading your saved profile…</p>
+          <AarohLoader v-else label="Loading your saved profile" compact />
         </section>
       </template>
 

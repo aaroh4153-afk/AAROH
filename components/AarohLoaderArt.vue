@@ -1,19 +1,18 @@
 <script setup lang="ts">
-/** The reclining figure illustration with its swinging legs, shared by every loader. */
+/** The illustrated AAROH head with its gentle head movement, shared by every loader. */
 </script>
 
 <template>
   <span class="aaroh-loader-art" aria-hidden="true">
     <img
       class="aaroh-loader-art__img"
-      src="/images/loader/legs.webp"
+      src="/images/loader/head.webp"
       alt=""
-      width="404"
-      height="315"
+      width="736"
+      height="736"
       decoding="async"
       fetchpriority="low"
     />
-    <span class="aaroh-loader-art__shadow" />
   </span>
 </template>
 
@@ -22,7 +21,7 @@
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 404 / 315;
+  aspect-ratio: 1 / 1;
 }
 
 /* The artwork sits on white; multiply lets it blend into any light surface. */
@@ -32,46 +31,33 @@
   height: 100%;
   object-fit: contain;
   mix-blend-mode: multiply;
-  transform-origin: 42% 62%;
-  animation: aaroh-leg-swing 1.05s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  transform-origin: 50% 82%;
+  animation: aaroh-head-move 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   will-change: transform;
 }
 
-@keyframes aaroh-leg-swing {
-  0% {
-    transform: rotate(-2.6deg) translateY(1.5px) scale(0.995);
-  }
+/* A slow tilt left, a tilt right, then a small nod back to centre. */
+@keyframes aaroh-head-move {
+  0%,
   100% {
-    transform: rotate(3deg) translateY(-2.5px) scale(1.005);
+    transform: rotate(0deg) translateY(0);
   }
-}
-
-.aaroh-loader-art__shadow {
-  position: absolute;
-  left: 18%;
-  right: 10%;
-  bottom: 2%;
-  height: 8%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 18, 219, 0.22), rgba(0, 18, 219, 0));
-  filter: blur(2px);
-  animation: aaroh-loader-shadow 1.05s ease-in-out infinite alternate;
-}
-
-@keyframes aaroh-loader-shadow {
-  0% {
-    opacity: 0.75;
-    transform: scaleX(1);
+  20% {
+    transform: rotate(-3.4deg) translateY(-1px);
   }
-  100% {
-    opacity: 0.35;
-    transform: scaleX(0.86);
+  45% {
+    transform: rotate(-1.2deg) translateY(1.5px);
+  }
+  70% {
+    transform: rotate(3.4deg) translateY(-1px);
+  }
+  88% {
+    transform: rotate(1deg) translateY(1.5px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aaroh-loader-art__img,
-  .aaroh-loader-art__shadow {
+  .aaroh-loader-art__img {
     animation: none;
   }
 }

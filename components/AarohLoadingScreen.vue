@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Full-screen white loading screen with the illustrated leg swing. It covers the
- * site until the page is mounted and the account check has answered, and again
- * while a client-side navigation is fetching data, then fades away.
+ * Full-screen white loading screen showing only the AAROH wordmark. It covers
+ * the site until the page is mounted and the account check has answered, and
+ * again while a client-side navigation is fetching data, then fades away.
  */
 const FADE_MIN_MS = 650
 /** Never keep the white screen up longer than this, even if the auth check hangs. */
@@ -83,15 +83,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="visible" class="aaroh-screen" role="status" aria-live="polite" aria-busy="true">
-    <AarohLoaderArt class="aaroh-screen__art" />
-    <p class="aaroh-screen__label">
-      Loading
-      <span class="aaroh-screen__dots" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-    </p>
+    <span class="aaroh-screen__wordmark">AAROH.</span>
+    <span class="aaroh-screen__sr">Loading</span>
   </div>
 </template>
 
@@ -101,65 +94,44 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 99999;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(0.75rem, 2vh, 1.25rem);
   background: #ffffff;
+  user-select: none;
 }
 
-.aaroh-screen__art {
-  width: clamp(180px, 30vw, 280px);
+.aaroh-screen__wordmark {
+  font-family: var(--font-logo), 'Space Grotesk', -apple-system, sans-serif;
+  font-size: clamp(3.5rem, 12vw, 8rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--primary, #0012db);
+  animation: aaroh-screen-mark 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.aaroh-screen__label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.1rem;
-  margin: 0;
-  color: var(--text-secondary, #5a5a5a);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.aaroh-screen__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.aaroh-screen__dots {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 2px;
-}
-
-.aaroh-screen__dots i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: aaroh-screen-dot 1.05s ease-in-out infinite;
-}
-
-.aaroh-screen__dots i:nth-child(2) {
-  animation-delay: 0.14s;
-}
-
-.aaroh-screen__dots i:nth-child(3) {
-  animation-delay: 0.28s;
-}
-
-@keyframes aaroh-screen-dot {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: translateY(0);
+@keyframes aaroh-screen-mark {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
   }
-  40% {
+  100% {
     opacity: 1;
-    transform: translateY(-2px);
+    transform: scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aaroh-screen__dots i {
+  .aaroh-screen__wordmark {
     animation: none;
   }
 }

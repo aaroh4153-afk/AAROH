@@ -344,7 +344,7 @@ const topMax = computed(() => Math.max(1, ...top.value.map((entry) => entry.reve
     radial-gradient(110% 150% at 88% 0%, rgba(146, 255, 95, 0.32), transparent 58%),
     radial-gradient(80% 120% at 6% 110%, rgba(59, 130, 246, 0.4), transparent 62%),
     linear-gradient(122deg, #0b1450 0%, #101c74 52%, #1a2a86 100%);
-  box-shadow: 0 34px 70px -44px rgba(11, 20, 80, 0.75);
+  box-shadow: 0 2px 6px -2px rgba(13, 24, 120, 0.16);
   color: #fff;
 }
 

@@ -67,17 +67,15 @@ const sparkPath = computed(() => {
   gap: 12px;
   padding: 20px 20px 16px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid var(--studio-line);
+  border-radius: 2px;
+  background: var(--studio-card);
   box-shadow: var(--studio-shadow);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .stat:hover {
-  box-shadow: 0 28px 56px -36px rgba(13, 24, 120, 0.4);
+  box-shadow: 0 2px 6px -2px rgba(13, 24, 120, 0.14);
   transform: translateY(-1px);
 }
 

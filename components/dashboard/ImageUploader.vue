@@ -6,8 +6,15 @@ const props = withDefaults(
     maxFileSize?: number
     imageLabel?: string
     accept?: string
+    showCover?: boolean
   }>(),
-  { max: 5, maxFileSize: 4 * 1024 * 1024, imageLabel: 'Product image', accept: 'image/*' },
+  {
+    max: 5,
+    maxFileSize: 4 * 1024 * 1024,
+    imageLabel: 'Product image',
+    accept: 'image/*',
+    showCover: true,
+  },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [images: string[]] }>()
@@ -163,7 +170,7 @@ function addUrl() {
     <ul v-if="modelValue.length" class="uploader__grid">
       <li v-for="(image, index) in modelValue" :key="image.slice(0, 32) + index" class="uploader__item">
         <img :src="image" :alt="`${imageLabel} ${index + 1}`" />
-        <span v-if="index === 0" class="uploader__cover">Cover</span>
+        <span v-if="index === 0 && showCover" class="uploader__cover">Cover</span>
         <div class="uploader__tools">
           <button
             v-if="index !== 0"

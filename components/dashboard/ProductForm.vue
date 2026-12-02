@@ -67,7 +67,10 @@ const form = reactive({
   details: (props.product?.details ?? []).join('\n'),
   status: (props.product?.status ?? 'active') as ProductStatus,
   featured: props.product?.featured ?? false,
-  images: [...(props.product?.images ?? [])],
+  rail: props.product?.rail ?? false,
+  railFront: props.product?.images[0] ?? '',
+  railSide: props.product?.images[1] ?? '',
+  galleryImages: (props.product?.images ?? []).slice(2),
   sizes: initialSizes(),
   stock: initialStock(),
 })
@@ -87,7 +90,23 @@ const categoryName = computed(
   () => categories.value.find((entry) => entry.id === form.category)?.name ?? '—',
 )
 
-const previewImage = computed(() => form.images[0] ?? '')
+const previewImage = computed(() => form.railFront || form.railSide)
+
+// The rail reads the first image as the front view and the second as the side
+// profile, so these slots write straight into those positions.
+const railFrontImages = computed<string[]>({
+  get: () => (form.railFront ? [form.railFront] : []),
+  set: (images) => {
+    form.railFront = images[0] ?? ''
+  },
+})
+
+const railSideImages = computed<string[]>({
+  get: () => (form.railSide ? [form.railSide] : []),
+  set: (images) => {
+    form.railSide = images[0] ?? ''
+  },
+})
 
 function validate(): boolean {
   for (const key of Object.keys(errors)) delete errors[key]
@@ -102,6 +121,8 @@ function validate(): boolean {
   if (!activeSizes.value.length) errors.sizes = 'Enable at least one size.'
   if (activeSizes.value.some((row) => Number(row.stock) < 0)) errors.sizes = 'Stock cannot be negative.'
   if (Number(form.stock) < 0) errors.stock = 'Items available cannot be negative.'
+  if (form.rail && !form.railFront)
+    errors.rail = 'Upload a front view so this piece can hang on the home rail.'
 
   return Object.keys(errors).length === 0
 }
@@ -111,6 +132,10 @@ function payload(status: ProductStatus): ProductDraft {
     size: row.size,
     stock: Math.max(0, Math.round(Number(row.stock) || 0)),
   }))
+
+  const images = [form.railFront, form.railSide, ...form.galleryImages]
+    .map((image) => image.trim())
+    .filter(Boolean)
 
   return {
     id: props.product?.id,
@@ -130,11 +155,12 @@ function payload(status: ProductStatus): ProductDraft {
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean),
-    images: form.images.length ? [...form.images] : ['/images/products/hoodie-hanger-front.png'],
+    images: images.length ? images : ['/images/products/hoodie-hanger-front.png'],
     sizes,
     stock: Math.max(0, Math.round(Number(form.stock) || 0)),
     status,
     featured: form.featured,
+    rail: form.rail,
   }
 }
 
@@ -320,11 +346,53 @@ watch(
           <div class="studio-card__head">
             <div>
               <h2 class="studio-card__title">Photography</h2>
-              <p class="studio-card__sub">Front, side and on-body shots.</p>
+              <p class="studio-card__sub">
+                The front and side views hang on the home rail; clicking a rail piece opens its
+                product page.
+              </p>
             </div>
           </div>
-          <div class="studio-card__body">
-            <ImageUploader v-model="form.images" :max="5" />
+          <div class="studio-card__body product-form__stack">
+            <div class="studio-grid-2">
+              <div class="studio-field">
+                <span class="studio-label">Front view <span>Rail + cover</span></span>
+                <ImageUploader
+                  v-model="railFrontImages"
+                  :max="1"
+                  :show-cover="false"
+                  image-label="Front view"
+                />
+              </div>
+
+              <div class="studio-field">
+                <span class="studio-label">Side view <span>Rail profile</span></span>
+                <ImageUploader
+                  v-model="railSideImages"
+                  :max="1"
+                  :show-cover="false"
+                  image-label="Side view"
+                />
+              </div>
+            </div>
+
+            <div class="studio-divider" />
+
+            <label class="studio-check">
+              <input v-model="form.rail" type="checkbox" />
+              Show this piece on the homepage rail
+            </label>
+            <span v-if="errors.rail" class="studio-error">{{ errors.rail }}</span>
+            <p v-else class="studio-hint">
+              Rail pieces are the hoodies hanging on the home page. The first six live rail pieces
+              are shown.
+            </p>
+
+            <div class="studio-divider" />
+
+            <div class="studio-field">
+              <span class="studio-label">More shots <span>Optional</span></span>
+              <ImageUploader v-model="form.galleryImages" :max="3" image-label="Gallery image" />
+            </div>
           </div>
         </section>
       </div>

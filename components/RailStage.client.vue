@@ -36,14 +36,25 @@ function railArtwork(index: number): Product {
   }
 }
 
-const railSource = props.products?.length
-  ? props.products
-  : Array.from({ length: RAIL_PIECE_COUNT }, (_, index) => railArtwork(index))
+// The rail fills itself from the store: any live piece marked for the hero rail
+// brings its own uploaded front and side views. Until the store hydrates, the
+// studio artwork keeps the rail populated.
+const products = ref<Product[]>([])
+const MAX_INDEX = ref(0)
 
-const products = railSource.map((product) => ({
-  ...product,
-  images: getHeroRailImages(product),
-}))
+function applyProducts() {
+  const source = props.products?.length
+    ? props.products
+    : Array.from({ length: RAIL_PIECE_COUNT }, (_, index) => railArtwork(index))
+
+  products.value = source.map((product) => ({
+    ...product,
+    images: getHeroRailImages(product),
+  }))
+  MAX_INDEX.value = Math.max(products.value.length - 1, 0)
+}
+
+applyProducts()
 
 const root = ref<HTMLDivElement | null>(null)
 const failed = ref(false)
@@ -53,7 +64,6 @@ const SPACING = 0.88
 const FOV = 28
 const PLANE_WIDTH = 1.48
 const PLANE_HEIGHT = 1.98
-const MAX_INDEX = Math.max(products.length - 1, 0)
 const DEFAULT_CURSOR = 'grab'
 
 interface Slot {
@@ -105,7 +115,7 @@ function setCursor(cursor: string) {
 
 function buildRail() {
   if (!rig) return
-  const railLength = (products.length - 1) * SPACING + 3.2
+  const railLength = (products.value.length - 1) * SPACING + 3.2
 
   // Rich walnut rail, kept warm against the blue showroom.
   const woodRailMaterial = new THREE.MeshStandardMaterial({
@@ -174,11 +184,11 @@ function buildTees() {
   hitGeometry.translate(0, -PLANE_HEIGHT / 2 + 0.034, 0)
   const hitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
 
-  const safeActive = THREE.MathUtils.clamp(Math.round(active.value) || 0, 0, MAX_INDEX)
+  const safeActive = THREE.MathUtils.clamp(Math.round(active.value) || 0, 0, MAX_INDEX.value)
 
-  products.forEach((product, i) => {
+  products.value.forEach((product, i) => {
     const item = new THREE.Group()
-    const baseX = (i - (products.length - 1) / 2) * SPACING
+    const baseX = (i - (products.value.length - 1) / 2) * SPACING
     item.position.x = baseX
 
     const frontMaterial = new THREE.MeshBasicMaterial({
@@ -242,7 +252,7 @@ function resize() {
     // On phones, keep three pieces legible and let the camera follow the selection.
     camera.position.z = 5.1
   } else {
-    const needed = ((products.length - 1) * SPACING) / 2 + 0.72
+    const needed = ((products.value.length - 1) * SPACING) / 2 + 0.72
     camera.position.z = THREE.MathUtils.clamp(needed / (tan * camera.aspect), 4.4, 9)
   }
 
@@ -260,7 +270,7 @@ function tick() {
     if (Math.abs(dragOffset) < 0.001) dragOffset = 0
   }
 
-  const safeActive = THREE.MathUtils.clamp(Math.round(active.value) || 0, 0, MAX_INDEX)
+  const safeActive = THREE.MathUtils.clamp(Math.round(active.value) || 0, 0, MAX_INDEX.value)
   const currentTarget = hovered >= 0 ? hovered : safeActive
 
   slots.forEach((slot, i) => {
@@ -460,12 +470,12 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function isNavigableProduct(index: number) {
-  const product = products[index]
+  const product = products.value[index]
   return Boolean(product && !product.id.startsWith('hero-rail-'))
 }
 
 function navigateToRailProduct(index: number) {
-  const product = products[index]
+  const product = products.value[index]
   if (!product || product.id.startsWith('hero-rail-')) return
   router.push(`/product/${product.id}`)
 }
@@ -481,7 +491,7 @@ function finishDrag(event: PointerEvent) {
     active.value = THREE.MathUtils.clamp(
       (Math.round(active.value) || 0) + (dx < 0 ? 1 : -1),
       0,
-      MAX_INDEX,
+      MAX_INDEX.value,
     )
     hovered = -1
   } else if (!moved) {
@@ -541,7 +551,7 @@ function onFallbackScroll(event: Event) {
 }
 
 function toggleFallbackView(productId: string) {
-  const product = products.find((entry) => entry.id === productId)
+  const product = products.value.find((entry) => entry.id === productId)
   if (!product || product.images.length < 2) return
 
   fallbackViews.value[productId] = fallbackViews.value[productId] === 'front' ? 'side' : 'front'
@@ -678,10 +688,62 @@ function dispose() {
   contextLost = false
 }
 
+function disposeRailContent() {
+  if (!rig) return
+
+  const materials = new Set<THREE.Material>()
+  const geometries = new Set<THREE.BufferGeometry>()
+
+  while (rig.children.length) {
+    const child = rig.children[0]
+    if (!child) break
+    rig.remove(child)
+    child.traverse((object) => {
+      const mesh = object as THREE.Mesh
+      if (mesh.geometry) geometries.add(mesh.geometry)
+      if (mesh.material) {
+        const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const material of list) {
+          if (material) materials.add(material)
+        }
+      }
+    })
+  }
+
+  for (const geometry of geometries) geometry.dispose()
+  for (const material of materials) material.dispose()
+  for (const texture of textures) texture.dispose()
+
+  textures = []
+  slots = []
+  hitMeshes = []
+}
+
+// The store hydrates after mount, so rebuild the hanging pieces whenever the
+// studio marks new products for the rail or swaps their front/side views.
+function rebuildRail() {
+  if (!rig) return
+  disposeRailContent()
+  hovered = -1
+  active.value = THREE.MathUtils.clamp(Math.round(Number(active.value) || 0), 0, MAX_INDEX.value)
+  buildRail()
+  buildTees()
+  resize()
+  setCursor(DEFAULT_CURSOR)
+}
+
+watch(
+  () => props.products,
+  () => {
+    applyProducts()
+    rebuildRail()
+  },
+)
+
 watch(
   active,
   (value) => {
-    const next = THREE.MathUtils.clamp(Math.round(Number(value) || 0), 0, MAX_INDEX)
+    const next = THREE.MathUtils.clamp(Math.round(Number(value) || 0), 0, MAX_INDEX.value)
     if (value !== next) active.value = next
   },
   { immediate: true },

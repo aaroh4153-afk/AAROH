@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { fileURLToPath } from 'node:url'
+
 const renderStaticSite = process.env.RENDER_STATIC_SITE === 'true'
 
 export default defineNuxtConfig({
@@ -103,6 +105,27 @@ gtag('js', new Date());`,
   // Pages read live catalogue and order data, so render them on the server
   // instead of baking a snapshot into the build.
   nitro: {
+    // The Cloudflare build resolves `jimp` to its browser stub, which has no
+    // exports. Point it at the real ESM build so image compression still works.
+    alias: {
+      jimp: fileURLToPath(new URL('./node_modules/jimp/dist/esm/index.js', import.meta.url)),
+    },
+    // `pg` optionally loads its native binding through a plain require(); the
+    // Cloudflare build cannot resolve that module and refuses externals.
+    // The native binding is never used on Workers, so stub it out.
+    rollupConfig: {
+      plugins: [
+        {
+          name: 'aaroh-stub-pg-native',
+          resolveId(id: string) {
+            return id === 'pg-native' ? '\0pg-native' : null
+          },
+          load(id: string) {
+            return id === '\0pg-native' ? 'export default {}' : null
+          },
+        },
+      ],
+    },
     prerender: renderStaticSite
       ? {
           crawlLinks: true,

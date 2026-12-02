@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto'
 import { createError } from 'h3'
-import { Jimp } from 'jimp'
 import type { PoolClient, QueryResult, QueryResultRow } from 'pg'
 import {
   type Category,
@@ -125,20 +124,28 @@ async function optimizeProductImage(source: string): Promise<string> {
   const sourceBuffer = Buffer.from(match[2]!, 'base64')
   if (sourceBuffer.length <= PRODUCT_IMAGE_COMPRESSION_THRESHOLD) return source
 
-  const image = await Jimp.read(sourceBuffer)
-  image.scaleToFit({ w: PRODUCT_IMAGE_MAX_DIMENSION, h: PRODUCT_IMAGE_MAX_DIMENSION })
+  try {
+    // Loaded on demand: the shared image codec is only needed when an oversized
+    // upload arrives, and it is not available in every runtime (Cloudflare).
+    const { Jimp } = await import('jimp')
+    const image = await Jimp.read(sourceBuffer)
+    image.scaleToFit({ w: PRODUCT_IMAGE_MAX_DIMENSION, h: PRODUCT_IMAGE_MAX_DIMENSION })
 
-  const whiteBackground = new Jimp({
-    width: image.width,
-    height: image.height,
-    color: 0xffffffff,
-  })
-  whiteBackground.composite(image, 0, 0)
+    const whiteBackground = new Jimp({
+      width: image.width,
+      height: image.height,
+      color: 0xffffffff,
+    })
+    whiteBackground.composite(image, 0, 0)
 
-  const optimizedBuffer = await whiteBackground.getBuffer('image/jpeg', { quality: 82 })
-  if (optimizedBuffer.length >= sourceBuffer.length) return source
+    const optimizedBuffer = await whiteBackground.getBuffer('image/jpeg', { quality: 82 })
+    if (optimizedBuffer.length >= sourceBuffer.length) return source
 
-  return `data:image/jpeg;base64,${optimizedBuffer.toString('base64')}`
+    return `data:image/jpeg;base64,${optimizedBuffer.toString('base64')}`
+  } catch (error) {
+    console.warn('[aaroh/store] image optimizer unavailable; saving the original upload', error)
+    return source
+  }
 }
 
 async function optimizeStoredProductImages(): Promise<void> {

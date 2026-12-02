@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { createError } from 'h3'
-import type { PoolClient, QueryResult, QueryResultRow } from 'pg'
+import type { QueryResult, QueryResultRow } from 'pg'
 import type { AccountProfile, AddressInput, UserAddress } from '~/data/account'
 import type { SizeName } from '~/data/products'
-import { query, withTransaction } from './db'
+import { query, withTransaction, type Queryable } from './db'
 
 export interface CartItem {
   id: string
@@ -164,7 +164,7 @@ export async function loadUserAddresses(uid: string): Promise<UserAddress[]> {
   return rows.map(mapAddress)
 }
 
-async function lockCustomer(client: PoolClient, uid: string): Promise<void> {
+async function lockCustomer(client: Queryable, uid: string): Promise<void> {
   const result = await client.query<{ firebase_uid: string }>(
     'SELECT firebase_uid FROM auth_users WHERE firebase_uid = $1 FOR UPDATE',
     [uid],
@@ -356,7 +356,7 @@ function mapCartItem(row: CanonicalCartRow): CartItem {
 }
 
 async function selectCanonicalCart(
-  executor: typeof query | PoolClient,
+  executor: typeof query | Queryable,
   uid: string,
 ): Promise<CartItem[]> {
   let rows: CanonicalCartRow[]
@@ -372,7 +372,7 @@ async function selectCanonicalCart(
     const result = await (executor as typeof query)<CanonicalCartRow>(sql, [uid])
     rows = result.rows
   } else {
-    const result = await (executor as PoolClient).query<CanonicalCartRow>(sql, [uid])
+    const result = await (executor as Queryable).query<CanonicalCartRow>(sql, [uid])
     rows = result.rows
   }
   return rows.map(mapCartItem)

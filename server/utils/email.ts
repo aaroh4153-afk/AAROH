@@ -1,5 +1,4 @@
 import { createError } from 'h3'
-import nodemailer from 'nodemailer'
 
 interface EmailMessage {
   to: string
@@ -33,6 +32,19 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
     throw createError({
       statusCode: 503,
       statusMessage: 'SMTP email is not configured on the server.',
+    })
+  }
+
+  // nodemailer is Node-only; load it on demand so importing this module works on
+  // Cloudflare Workers. Mail is optional there and reports 503 instead of crashing.
+  let nodemailer: typeof import('nodemailer')
+  try {
+    nodemailer = await import('nodemailer')
+  } catch (error) {
+    console.error('[aaroh/email] The mail transport is unavailable in this runtime.', error)
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'SMTP email is not available on the server.',
     })
   }
 

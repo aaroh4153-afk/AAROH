@@ -12,3 +12,4 @@ client_secret_*.json
 dist
 .DS_Store
 *.log
+.wrangler

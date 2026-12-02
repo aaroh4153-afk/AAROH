@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const baseUrl = String(config.firebaseAuthBaseUrl || config.public.siteUrl).replace(/\/+$/, '')
   const verificationUrl = `${baseUrl}/account?verified=1`
-  const actionLink = await getFirebaseAdmin().generateEmailVerificationLink(email, {
+  const actionLink = await (await getFirebaseAdmin()).generateEmailVerificationLink(email, {
     url: verificationUrl,
   })
   const safeName = escapeEmailHtml(String(decoded.name || 'there'))

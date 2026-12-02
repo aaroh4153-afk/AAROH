@@ -23,14 +23,17 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     // Private: only the Nitro server can read the database connection string.
-    databaseUrl: process.env.DATABASE_URL,
+    // Deliberately empty so the value is never baked into the build output; it is
+    // read at runtime from the NUXT_DATABASE_URL / DATABASE_URL environment.
+    databaseUrl: '',
     firebaseServiceAccountJson: '',
     firebaseAuthBaseUrl: '',
     studioAdminEmail: '',
-    // Dashboard owner login (email + password). Override in the deployment environment.
-    studioEmail: process.env.NUXT_STUDIO_EMAIL || '',
-    studioPassword: process.env.NUXT_STUDIO_PASSWORD || '',
-    studioSessionSecret: process.env.NUXT_STUDIO_SESSION_SECRET || '',
+    // Dashboard owner login (email + password). Supplied at runtime by
+    // NUXT_STUDIO_EMAIL / NUXT_STUDIO_PASSWORD / NUXT_STUDIO_SESSION_SECRET.
+    studioEmail: '',
+    studioPassword: '',
+    studioSessionSecret: '',
     smtpHost: '',
     smtpPort: 587,
     smtpUser: '',

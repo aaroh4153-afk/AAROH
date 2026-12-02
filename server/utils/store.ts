@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { createError } from 'h3'
-import type { PoolClient, QueryResult, QueryResultRow } from 'pg'
+import type { QueryResult, QueryResultRow } from 'pg'
 import {
   type Category,
   type Collection,
@@ -25,7 +25,7 @@ import {
   normalizeSettings,
   type StoreSettings,
 } from '~/data/settings'
-import { ensureDatabase, query, withTransaction } from './db'
+import { ensureDatabase, query, withTransaction, type Queryable } from './db'
 
 interface CategoryRow {
   id: string
@@ -115,7 +115,7 @@ interface ProductImageRow {
 
 const PRODUCT_IMAGE_MAX_DIMENSION = 1400
 const PRODUCT_IMAGE_COMPRESSION_THRESHOLD = 350_000
-let productImageOptimization: Promise<void> | null = null
+let productImagesOptimized = false
 
 async function optimizeProductImage(source: string): Promise<string> {
   const match = /^data:image\/(jpeg|png);base64,([\s\S]+)$/i.exec(source)
@@ -149,42 +149,37 @@ async function optimizeProductImage(source: string): Promise<string> {
 }
 
 async function optimizeStoredProductImages(): Promise<void> {
-  if (!productImageOptimization) {
-    productImageOptimization = (async () => {
-      const { rows } = await query<ProductImageRow>('SELECT id, images FROM products')
+  // Cache the finished result, not the in-flight promise: a promise created by
+  // one request cannot settle in a later Cloudflare Workers request.
+  if (productImagesOptimized) return
 
-      for (const row of rows) {
-        const images = toStringArray(row.images)
-        const optimizedImages: string[] = []
-        let changed = false
+  const { rows } = await query<ProductImageRow>('SELECT id, images FROM products')
 
-        for (const image of images) {
-          try {
-            const optimized = await optimizeProductImage(image)
-            optimizedImages.push(optimized)
-            changed ||= optimized !== image
-          } catch (error) {
-            console.warn(`[aaroh/store] Could not optimize an image for product ${row.id}.`, error)
-            optimizedImages.push(image)
-          }
-        }
+  for (const row of rows) {
+    const images = toStringArray(row.images)
+    const optimizedImages: string[] = []
+    let changed = false
 
-        if (changed) {
-          await query(
-            'UPDATE products SET images = $2::jsonb WHERE id = $1',
-            [row.id, JSON.stringify(optimizedImages)],
-          )
-        }
+    for (const image of images) {
+      try {
+        const optimized = await optimizeProductImage(image)
+        optimizedImages.push(optimized)
+        changed ||= optimized !== image
+      } catch (error) {
+        console.warn(`[aaroh/store] Could not optimize an image for product ${row.id}.`, error)
+        optimizedImages.push(image)
       }
-    })()
+    }
+
+    if (changed) {
+      await query(
+        'UPDATE products SET images = $2::jsonb WHERE id = $1',
+        [row.id, JSON.stringify(optimizedImages)],
+      )
+    }
   }
 
-  try {
-    await productImageOptimization
-  } catch (error) {
-    productImageOptimization = null
-    throw error
-  }
+  productImagesOptimized = true
 }
 
 function toIso(value: Date | string): string {
@@ -260,7 +255,7 @@ function slugify(value: string): string {
     .slice(0, 48)
 }
 
-async function nextSku(client: PoolClient): Promise<string> {
+async function nextSku(client: Queryable): Promise<string> {
   const { rows } = await client.query<{ sku: string }>('SELECT sku FROM products')
   const numbers = rows
     .map((row) => Number(row.sku.split('-').pop()))

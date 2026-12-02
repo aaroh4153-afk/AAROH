@@ -1,11 +1,52 @@
 import pg from 'pg'
-import type { Pool as PgPool, PoolClient, QueryResult, QueryResultRow } from 'pg'
+import type { Pool as PgPool, QueryResult, QueryResultRow } from 'pg'
 import { defaultSettings } from '~/data/settings'
 
 const { Pool } = pg
 
 let pool: PgPool | null = null
-let ready: Promise<void> | null = null
+let initialized = false
+
+/**
+ * Cloudflare Workers cannot keep a TCP socket alive between requests: any socket
+ * created in one request is unusable in the next, so a module-level pg Pool ends
+ * up handing out dead clients and exhausting itself. There we open one client per
+ * operation instead; on Node the pool is reused as before.
+ */
+const IS_WORKERS_RUNTIME = /Cloudflare-Workers/i.test(
+  String((globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ?? ''),
+)
+
+export interface Queryable {
+  query<T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ): Promise<QueryResult<T>>
+}
+
+async function withClient<T>(callback: (client: Queryable) => Promise<T>): Promise<T> {
+  if (IS_WORKERS_RUNTIME) {
+    const client = new pg.Client({
+      connectionString: connectionString(),
+      connectionTimeoutMillis: 15_000,
+      ssl: { rejectUnauthorized: false },
+    })
+
+    await client.connect()
+    try {
+      return await callback(client as unknown as Queryable)
+    } finally {
+      await client.end().catch(() => {})
+    }
+  }
+
+  const client = await getPool().connect()
+  try {
+    return await callback(client)
+  } finally {
+    client.release()
+  }
+}
 
 export function hasDatabase(): boolean {
   try {
@@ -61,7 +102,7 @@ export function getPool(): PgPool {
   return pool
 }
 
-async function createSchema(client: PoolClient): Promise<void> {
+async function createSchema(client: Queryable): Promise<void> {
   await client.query(`
     CREATE TABLE IF NOT EXISTS categories (
       id text PRIMARY KEY,
@@ -290,27 +331,34 @@ async function createSchema(client: PoolClient): Promise<void> {
 
 
 async function initialize(): Promise<void> {
-  const client = await getPool().connect()
-
-  try {
-    await createSchema(client)
-    await bootstrapStudioAdmin(client)
-    await client.query(
-      `INSERT INTO settings (key, value, updated_at)
-       VALUES ('store', $1::jsonb, now())
-       ON CONFLICT (key) DO NOTHING`,
-      [JSON.stringify(defaultSettings)],
-    )
-  } finally {
-    client.release()
-  }
+  await withClient(async (client) => {
+    await client.query('BEGIN')
+    try {
+      // Two requests (or two isolates) booting together must not run the DDL
+      // concurrently: the ALTERs otherwise deadlock in Postgres. This lock is
+      // released automatically when the transaction ends.
+      await client.query('SELECT pg_advisory_xact_lock($1)', [727001])
+      await createSchema(client)
+      await bootstrapStudioAdmin(client)
+      await client.query(
+        `INSERT INTO settings (key, value, updated_at)
+         VALUES ('store', $1::jsonb, now())
+         ON CONFLICT (key) DO NOTHING`,
+        [JSON.stringify(defaultSettings)],
+      )
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw error
+    }
+  })
 }
 
 /**
  * Makes sure the studio has an owner. The configured admin email wins; when that
  * address has not signed in yet, the first verified account owns the studio.
  */
-async function bootstrapStudioAdmin(client: PoolClient): Promise<void> {
+async function bootstrapStudioAdmin(client: Queryable): Promise<void> {
   const configured = String(
     process.env.NUXT_STUDIO_ADMIN_EMAIL || useRuntimeConfig().studioAdminEmail || '',
   )
@@ -330,16 +378,18 @@ async function bootstrapStudioAdmin(client: PoolClient): Promise<void> {
   )
 }
 
-/** Creates the schema on first use without inserting demo catalogue data. */
-export function ensureDatabase(): Promise<void> {
-  if (!ready) {
-    ready = initialize().catch((error) => {
-      ready = null
-      throw error
-    })
-  }
-
-  return ready
+/**
+ * Creates the schema on first use without inserting demo catalogue data.
+ *
+ * Only the finished result is cached, never the promise: on Cloudflare Workers a
+ * promise created by one request cannot settle in a later one, so sharing it
+ * across requests throws. Concurrent first requests may both run the idempotent
+ * DDL, which is harmless.
+ */
+export async function ensureDatabase(): Promise<void> {
+  if (initialized) return
+  await initialize()
+  initialized = true
 }
 
 export async function query<T extends QueryResultRow = QueryResultRow>(
@@ -347,25 +397,24 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   values: unknown[] = [],
 ): Promise<QueryResult<T>> {
   await ensureDatabase()
-  return getPool().query<T>(text, values)
+  return withClient((client) => client.query<T>(text, values))
 }
 
 export async function withTransaction<T>(
-  callback: (client: PoolClient) => Promise<T>,
+  callback: (client: Queryable) => Promise<T>,
 ): Promise<T> {
   await ensureDatabase()
-  const client = await getPool().connect()
 
-  try {
+  return withClient(async (client) => {
     await client.query('BEGIN')
-    const result = await callback(client)
-    await client.query('COMMIT')
-    return result
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+    try {
+      const result = await callback(client)
+      await client.query('COMMIT')
+      return result
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    }
+  })
 }
 

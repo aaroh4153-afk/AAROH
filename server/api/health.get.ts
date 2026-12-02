@@ -1,4 +1,4 @@
-import { getPool, hasDatabase } from '../utils/db'
+import { hasDatabase, query } from '../utils/db'
 import { getFirebaseAccountStatus } from '../utils/firebaseAuth'
 
 export default defineEventHandler(async () => {
@@ -9,7 +9,7 @@ export default defineEventHandler(async () => {
   }
 
   try {
-    await getPool().query('SELECT 1')
+    await query('SELECT 1')
     return { status: 'ok', database: 'connected', firebase }
   } catch (error: any) {
     return { status: 'ok', database: 'error', firebase, error: error?.message || String(error) }

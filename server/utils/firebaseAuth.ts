@@ -1,6 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { cert, getApps, initializeApp } from 'firebase-admin/app'
-import { getAuth, type DecodedIdToken } from 'firebase-admin/auth'
 import { createError, getHeader } from 'h3'
 import type { H3Event } from 'h3'
 import { query } from './db'
@@ -11,6 +9,21 @@ interface FirebaseServiceAccount {
   project_id?: string
   client_email?: string
   private_key?: string
+}
+
+/**
+ * The subset of a Firebase ID token this app relies on. Declared locally so the
+ * module does not have to load `firebase-admin` at import time.
+ */
+export interface DecodedIdToken {
+  uid: string
+  sub: string
+  email?: string
+  email_verified?: boolean
+  phone_number?: string
+  name?: string
+  picture?: string
+  [claim: string]: unknown
 }
 
 function readRawServiceAccount(): string {
@@ -30,7 +43,7 @@ function readRawServiceAccount(): string {
   try {
     if (existsSync(value)) return readFileSync(value, 'utf8').trim().replace(/^\uFEFF/, '')
   } catch {
-    // Fall through and let the normal parser report the value as invalid.
+    // No filesystem (Cloudflare Workers) or an unreadable path: treat as a literal value.
   }
 
   return value
@@ -116,30 +129,7 @@ export function getFirebaseAccountStatus(): 'ok' | 'missing' | 'invalid' {
   return parseServiceAccount(rawAccount) ? 'ok' : 'invalid'
 }
 
-let cachedServiceAccount: { raw: string; account: FirebaseServiceAccount | null } | null = null
-let tokenVerifierChecksRevocation = false
-
-function getFirebaseServiceAccount(): FirebaseServiceAccount | null {
-  const rawAccount = readRawServiceAccount()
-  if (!rawAccount) return null
-  if (cachedServiceAccount?.raw === rawAccount) return cachedServiceAccount.account
-
-  const account = parseServiceAccount(rawAccount)
-  cachedServiceAccount = { raw: rawAccount, account }
-  if (!account) {
-    // A damaged dashboard value must not break sign-in: ID tokens can still be
-    // verified with the project ID alone, only revocation checks and Admin
-    // helpers need the service account.
-    console.warn(
-      '[aaroh/auth] NUXT_FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON; continuing without Firebase Admin.',
-    )
-    return null
-  }
-
-  return account
-}
-
-function getFirebaseTokenAuth() {
+function getFirebaseProjectId(): string {
   const config = useRuntimeConfig()
   const projectId = String(
     config.public.firebaseProjectId || process.env.NUXT_PUBLIC_FIREBASE_PROJECT_ID || '',
@@ -152,75 +142,130 @@ function getFirebaseTokenAuth() {
     })
   }
 
-  // Revocation checks need Admin credentials. Use the configured service account
-  // when available, while retaining project-ID-only verification as a fallback.
-  const existingApp = getApps().find((app) => app.name === 'aaroh-token-verifier')
-  if (existingApp) {
-    return { auth: getAuth(existingApp), checkRevoked: tokenVerifierChecksRevocation }
-  }
-
-  const account = getFirebaseServiceAccount()
-  if (account) {
-    try {
-      const app = initializeApp(
-        {
-          projectId,
-          credential: cert({
-            projectId: account.project_id,
-            clientEmail: account.client_email,
-            privateKey: account.private_key,
-          }),
-        },
-        'aaroh-token-verifier',
-      )
-      tokenVerifierChecksRevocation = true
-      return { auth: getAuth(app), checkRevoked: true }
-    } catch (error) {
-      // A key that parses but cannot be read (truncated PEM, wrong escapes) must
-      // not take sign-in down; verify tokens with the project ID only instead.
-      console.error(
-        '[aaroh/auth] Firebase Admin credentials could not be loaded; verifying ID tokens without revocation checks.',
-        error,
-      )
-    }
-  }
-
-  const app = initializeApp({ projectId }, 'aaroh-token-verifier')
-  tokenVerifierChecksRevocation = false
-  return { auth: getAuth(app), checkRevoked: false }
+  return projectId
 }
 
-function getFirebaseAdminAuth() {
-  const account = getFirebaseServiceAccount()
-  if (!account) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'Firebase Admin is not configured on the server.',
-    })
+// Firebase signs ID tokens with the same Google keys as `securetoken`. Fetching
+// the JWKS and verifying RS256 with WebCrypto works on Node and on Workers,
+// unlike firebase-admin, whose jwks-rsa dependency cannot run in workerd.
+const GOOGLE_JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
+const JWKS_TTL_MS = 60 * 60 * 1000
+
+let jwksCache: { keys: Array<Record<string, unknown>>; expiresAt: number } | null = null
+
+async function loadGoogleKeys(force = false): Promise<Array<Record<string, unknown>>> {
+  if (!force && jwksCache && jwksCache.expiresAt > Date.now()) return jwksCache.keys
+
+  const response = await fetch(GOOGLE_JWKS_URL, { headers: { accept: 'application/json' } })
+  if (!response.ok) {
+    throw new Error(`Google token keys returned ${response.status}`)
   }
 
-  const existingApp = getApps().find((app) => app.name === 'aaroh-auth')
-  if (existingApp) return getAuth(existingApp)
+  const body = (await response.json()) as { keys?: Array<Record<string, unknown>> }
+  const keys = Array.isArray(body.keys) ? body.keys : []
+  if (!keys.length) throw new Error('Google token keys response had no keys')
 
-  try {
-    const app = initializeApp(
-      {
-        credential: cert({
-          projectId: account.project_id,
-          clientEmail: account.client_email,
-          privateKey: account.private_key,
-        }),
-      },
-      'aaroh-auth',
-    )
-    return getAuth(app)
-  } catch (error) {
-    console.error('[aaroh/auth] Firebase Admin credentials could not be loaded.', error)
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'Firebase Admin is not available on the server.',
-    })
+  jwksCache = { keys, expiresAt: Date.now() + JWKS_TTL_MS }
+  return keys
+}
+
+function decodeBase64Url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized.padEnd(
+    normalized.length + ((4 - (normalized.length % 4)) % 4),
+    '=',
+  )
+  const binary = atob(padded)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
   }
+  return bytes
+}
+
+function decodeJsonPart<T>(value: string): T {
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(value))) as T
+}
+
+function tokenError(code: string, message: string): Error {
+  const error = new Error(message) as Error & { code?: string }
+  error.code = code
+  return error
+}
+
+interface IdTokenHeader {
+  alg?: string
+  kid?: string
+}
+
+interface IdTokenClaims {
+  aud?: string
+  iss?: string
+  sub?: string
+  exp?: number
+  iat?: number
+  auth_time?: number
+  [claim: string]: unknown
+}
+
+async function verifyIdToken(token: string, projectId: string): Promise<DecodedIdToken> {
+  const parts = token.split('.')
+  if (parts.length !== 3) throw tokenError('auth/argument-error', 'Malformed ID token')
+
+  const header = decodeJsonPart<IdTokenHeader>(parts[0]!)
+  if (header.alg !== 'RS256' || !header.kid) {
+    throw tokenError('auth/argument-error', 'Unsupported ID token header')
+  }
+
+  let keys = await loadGoogleKeys()
+  let jwk = keys.find((key) => key.kid === header.kid)
+  if (!jwk) {
+    // Google rotates keys; refetch once before rejecting the token.
+    keys = await loadGoogleKeys(true)
+    jwk = keys.find((key) => key.kid === header.kid)
+  }
+  if (!jwk) throw tokenError('auth/invalid-id-token', 'Unknown ID token signing key')
+
+  const cryptoKey = await crypto.subtle.importKey(
+    'jwk',
+    jwk as JsonWebKey,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['verify'],
+  )
+
+  const signature = decodeBase64Url(parts[2]!)
+  const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+  const valid = await crypto.subtle.verify(
+    'RSASSA-PKCS1-v1_5',
+    cryptoKey,
+    signature,
+    signed,
+  )
+
+  if (!valid) throw tokenError('auth/invalid-id-token', 'Bad ID token signature')
+
+  const claims = decodeJsonPart<IdTokenClaims>(parts[1]!)
+  const now = Math.floor(Date.now() / 1000)
+
+  if (typeof claims.exp !== 'number' || claims.exp <= now) {
+    throw tokenError('auth/id-token-expired', 'ID token expired')
+  }
+  if (typeof claims.iat !== 'number' || claims.iat > now + 300) {
+    throw tokenError('auth/invalid-id-token', 'ID token issued in the future')
+  }
+  if (claims.aud !== projectId) {
+    throw tokenError('auth/invalid-id-token', 'ID token audience mismatch')
+  }
+  if (claims.iss !== `https://securetoken.google.com/${projectId}`) {
+    throw tokenError('auth/invalid-id-token', 'ID token issuer mismatch')
+  }
+  if (typeof claims.sub !== 'string' || !claims.sub) {
+    throw tokenError('auth/invalid-id-token', 'ID token has no subject')
+  }
+
+  return { ...claims, uid: claims.sub, sub: claims.sub }
 }
 
 export async function verifyFirebaseRequest(event: H3Event): Promise<DecodedIdToken> {
@@ -231,11 +276,10 @@ export async function verifyFirebaseRequest(event: H3Event): Promise<DecodedIdTo
     throw createError({ statusCode: 401, statusMessage: 'Sign in is required.' })
   }
 
-  const { auth, checkRevoked } = getFirebaseTokenAuth()
+  const projectId = getFirebaseProjectId()
 
   try {
-    // Revocation checks need Admin credentials; skip them when only the project ID is configured.
-    return await auth.verifyIdToken(token, checkRevoked)
+    return await verifyIdToken(token, projectId)
   } catch (error) {
     const code =
       typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : ''
@@ -373,6 +417,42 @@ export async function verifyStudioAdmin(event: H3Event): Promise<DecodedIdToken>
   return decoded
 }
 
-export function getFirebaseAdmin() {
-  return getFirebaseAdminAuth()
+/**
+ * Firebase Admin Auth, loaded on demand. It is Node-only (its jwks-rsa dependency
+ * cannot run in workerd), so importing it lazily keeps sign-in and checkout working
+ * on Cloudflare and only limits the email-verification link feature there.
+ */
+export async function getFirebaseAdmin() {
+  const account = parseServiceAccount(readRawServiceAccount())
+  if (!account) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Firebase Admin is not configured on the server.',
+    })
+  }
+
+  try {
+    const { cert, getApps, initializeApp } = await import('firebase-admin/app')
+    const { getAuth } = await import('firebase-admin/auth')
+    const existingApp = getApps().find((app) => app.name === 'aaroh-auth')
+    if (existingApp) return getAuth(existingApp)
+
+    const app = initializeApp(
+      {
+        credential: cert({
+          projectId: account.project_id,
+          clientEmail: account.client_email,
+          privateKey: account.private_key,
+        }),
+      },
+      'aaroh-auth',
+    )
+    return getAuth(app)
+  } catch (error) {
+    console.error('[aaroh/auth] Firebase Admin credentials could not be loaded.', error)
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Firebase Admin is not available on the server.',
+    })
+  }
 }
